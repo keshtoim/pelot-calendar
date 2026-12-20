@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env*
+.idea/
+.vscode/
+.claude/
+.hermes/
+ABOUT.md
+.hermes.md
+*.jks
+*.keystore
+*.apk

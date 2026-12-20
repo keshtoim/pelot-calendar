@@ -1,0 +1,1 @@
+{"name":"pelot-calendar","private":true,"type":"module","scripts":{"test":"node --test tests/*.mjs","build":"tsc && vite build","dev":"vite","preview":"vite preview"}}
