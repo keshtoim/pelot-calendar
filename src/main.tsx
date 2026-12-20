@@ -17,6 +17,10 @@ import {
   X,
   Search,
   CalendarDays,
+  ListChecks,
+  StickyNote,
+  Star,
+  Pin,
 } from "lucide-react";
 import { create, type Entry } from "./model";
 import { load, save, type State } from "./store";
@@ -29,6 +33,14 @@ function App({ initial }: { initial: State }) {
     [date, select] = useState(new Date()),
     [draft, edit] = useState<Entry>(),
     [query, search] = useState("");
+  const [view, show] = useState<Entry["kind"]>("event"),
+    [archive, toggle] = useState(false),
+    [group, filter] = useState("");
+  const tabs = [
+    ["event", "Календарь", CalendarDays],
+    ["task", "Задачи", ListChecks],
+    ["note", "Заметки", StickyNote],
+  ] as const;
   const [now, tick] = useState(new Date());
   useEffect(() => {
     const timer = setInterval(() => tick(new Date()), 30000);
@@ -43,10 +55,11 @@ function App({ initial }: { initial: State }) {
   async function change(e: Entry) {
     const next = { ...state, book: { ...state.book, [e.id]: e } };
     try {
-      await save(next);
       setState(next);
+      await save(next);
       edit(undefined);
     } catch {
+      setState(state);
       alert("Не удалось сохранить. Проверьте свободное место.");
     }
   }
@@ -56,16 +69,50 @@ function App({ initial }: { initial: State }) {
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
+  const items = Object.values(state.book).filter(
+    (e) => !e.deleted && e.kind === view && e.archived === archive,
+  );
+  const visible = items
+    .filter((e) => !group || group === e.group)
+    .sort(
+      (a, b) =>
+        Number(a.done) - Number(b.done) ||
+        Number(b.pinned) - Number(a.pinned) ||
+        (a.date || "z").localeCompare(b.date || "z"),
+    );
   function card(e: Entry) {
     return (
-      <button key={e.id} className="item" onClick={() => edit(e)}>
-        <strong>
-          {e.time} {e.title}
-        </strong>
-        <small>
-          {e.date} {e.text}
-        </small>
-      </button>
+      <div key={e.id} className={"row tone" + e.color}>
+        {e.kind === "task" && (
+          <input
+            aria-label="Выполнено"
+            type="checkbox"
+            checked={e.done}
+            onChange={() => change({ ...e, done: !e.done })}
+          />
+        )}
+        <button className="item" onClick={() => edit(e)}>
+          <strong style={{ textDecoration: e.done ? "line-through" : "" }}>
+            {e.time} {e.title}
+          </strong>
+          <small>
+            {e.date} {e.group}
+          </small>
+          {e.text && <small>{e.text}</small>}
+        </button>
+        {e.kind !== "event" && (
+          <button
+            title="Закрепить"
+            onClick={() => change({ ...e, pinned: !e.pinned })}
+          >
+            {e.kind === "note" ? (
+              <Pin size={17} fill={e.pinned ? "currentColor" : "none"} />
+            ) : (
+              <Star size={17} fill={e.pinned ? "currentColor" : "none"} />
+            )}
+          </button>
+        )}
+      </div>
     );
   }
   return (
@@ -86,7 +133,7 @@ function App({ initial }: { initial: State }) {
         </label>
         <button
           className="primary"
-          onClick={() => edit(create("event", day(date)))}
+          onClick={() => edit(create(view, view === "event" ? day(date) : ""))}
         >
           <Plus /> <span>Создать</span>
         </button>
@@ -94,10 +141,21 @@ function App({ initial }: { initial: State }) {
       <main>
         <aside>
           <nav>
-            <button className="active" onClick={() => search("")}>
-              <CalendarDays />
-              Календарь
-            </button>
+            {tabs.map(([kind, name, Icon]) => (
+              <button
+                key={kind}
+                className={view === kind ? "active" : ""}
+                onClick={() => {
+                  show(kind);
+                  search("");
+                  toggle(false);
+                  filter("");
+                }}
+              >
+                <Icon />
+                {name}
+              </button>
+            ))}
           </nav>
           <section>
             <small>ПЛАН НА ДЕНЬ</small>
@@ -115,6 +173,45 @@ function App({ initial }: { initial: State }) {
             <>
               <h2>Результаты поиска</h2>
               {results.length ? results.map(card) : <p>Ничего не найдено</p>}
+            </>
+          ) : view !== "event" ? (
+            <>
+              <div className="bar">
+                <h1>{view === "note" ? "Заметки" : "Задачи"}</h1>
+                <button
+                  className={archive ? "active" : ""}
+                  onClick={() => {
+                    toggle(!archive);
+                    filter("");
+                  }}
+                >
+                  Архив
+                </button>
+              </div>
+              <div className="filters">
+                {[
+                  "",
+                  ...new Set(items.map((e) => e.group).filter(Boolean)),
+                ].map((g) => (
+                  <button
+                    className={group === g ? "active" : ""}
+                    key={g}
+                    onClick={() => filter(g)}
+                  >
+                    {g || "Все"}
+                  </button>
+                ))}
+              </div>
+              <div className={view === "note" ? "notes" : "tasks"}>
+                {visible.map(card)}
+              </div>
+              {!visible.length && (
+                <p>
+                  {archive
+                    ? "Архив пуст"
+                    : "Здесь пока пусто. Нажмите «+», чтобы добавить запись."}
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -215,7 +312,7 @@ function App({ initial }: { initial: State }) {
             <div className="bar">
               <input
                 type="date"
-                required
+                required={draft.kind === "event"}
                 value={draft.date}
                 onChange={(e) => edit({ ...draft, date: e.target.value })}
               />
@@ -225,12 +322,42 @@ function App({ initial }: { initial: State }) {
                 onChange={(e) => edit({ ...draft, time: e.target.value })}
               />
             </div>
+            {draft.kind !== "event" && (
+              <input
+                placeholder={draft.kind === "note" ? "Ярлык" : "Список"}
+                value={draft.group}
+                onChange={(e) => edit({ ...draft, group: e.target.value })}
+              />
+            )}
             <textarea
               placeholder="Описание"
               rows={5}
               value={draft.text}
               onChange={(e) => edit({ ...draft, text: e.target.value })}
             />
+            {draft.kind !== "event" && (
+              <div className="bar">
+                <select
+                  aria-label="Цвет"
+                  value={draft.color}
+                  onChange={(e) =>
+                    edit({ ...draft, color: Number(e.target.value) })
+                  }
+                >
+                  {["Без цвета", "Мята", "Персик", "Лаванда"].map((s, i) => (
+                    <option key={s} value={i}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => edit({ ...draft, archived: !draft.archived })}
+                >
+                  {draft.archived ? "Вернуть" : "В архив"}
+                </button>
+              </div>
+            )}
             <footer>
               {state.book[draft.id] && (
                 <button

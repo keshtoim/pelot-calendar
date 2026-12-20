@@ -24,6 +24,21 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    await click("Задачи");
+    await add("Звонок");
+    await page.locator(".tasks input").check();
+    await click("Заметки");
+    await add("Набросок");
+    await page.locator(".notes strong").waitFor();
+    await page.reload();
+    await click("Задачи");
+    assert.ok(await page.locator(".tasks input").isChecked());
+    await click("Заметки");
+    await click("Набросок");
+    await click("В архив");
+    await click("Сохранить");
+    await click("Архив");
+    await page.locator(".notes strong").waitFor();
     console.log(width, "OK");
   }
 } finally {

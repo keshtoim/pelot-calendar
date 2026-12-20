@@ -315,3 +315,45 @@ form h2 {
     min-width: 0;
   }
 }
+.row {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 14px;
+  min-width: 0;
+}
+.row input {
+  margin: 15px 0 0 8px;
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.notes .row,
+.tasks .row {
+  border: 1px solid var(--line);
+  padding: 5px;
+  margin-bottom: 6px;
+}
+.tone1 {
+  background: #6dc8a635;
+}
+.tone2 {
+  background: #ffa65435;
+}
+.tone3 {
+  background: #ac89ec35;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.filters button {
+  overflow-wrap: anywhere;
+}
