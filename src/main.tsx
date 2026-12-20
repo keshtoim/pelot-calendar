@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Sync } from "./Sync";
 import { Cloud } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { createRoot } from "react-dom/client";
 import {
   format,
@@ -404,6 +405,6 @@ load()
 if (
   import.meta.env.PROD &&
   "serviceWorker" in navigator &&
-  !("Capacitor" in window)
+  !Capacitor.isNativePlatform()
 )
   void navigator.serviceWorker.register("./sw.js");
