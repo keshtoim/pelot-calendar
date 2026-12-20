@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { Sync } from "./Sync";
+import { Cloud } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import {
   format,
@@ -41,6 +43,7 @@ function App({ initial }: { initial: State }) {
     ["task", "Задачи", ListChecks],
     ["note", "Заметки", StickyNote],
   ] as const;
+  const [sync, openSync] = useState(false);
   const [now, tick] = useState(new Date());
   useEffect(() => {
     const timer = setInterval(() => tick(new Date()), 30000);
@@ -131,6 +134,9 @@ function App({ initial }: { initial: State }) {
             onChange={(e) => search(e.target.value)}
           />
         </label>
+        <button title="Синхронизация" onClick={() => openSync(true)}>
+          <Cloud />
+        </button>
         <button
           className="primary"
           onClick={() => edit(create(view, view === "event" ? day(date) : ""))}
@@ -280,6 +286,16 @@ function App({ initial }: { initial: State }) {
           )}
         </article>
       </main>
+      {sync && (
+        <Sync
+          state={state}
+          close={(next) => {
+            setState(next);
+            openSync(false);
+            if (next !== state) alert("Синхронизация завершена");
+          }}
+        />
+      )}
       {draft && (
         <div className="veil">
           <form
