@@ -171,6 +171,11 @@ function App({ initial }: { initial: State }) {
           <img src="./favicon.svg" width="30" />
           <span>Pelot Calendar</span>
         </div>
+        {!calendar && !finding && (
+          <strong className="mobileHeading">
+            {view === "task" ? "Задачи" : "Заметки"}
+          </strong>
+        )}
         {finding ? (
           <label>
             <Search />

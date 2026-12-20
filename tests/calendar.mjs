@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ channel: "msedge" });
 try {
-  for (const width of [1428, 360]) {
+  for (const width of [1428, 360, 320]) {
     const page = await b.newPage({
       viewport: { width, height: 713 },
       colorScheme: width === 360 ? "dark" : "light",
@@ -18,6 +18,11 @@ try {
             path: process.env.SHOTS + "/" + name + width + ".png",
           });
       };
+    if (process.env.OFFLINE) {
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.context().setOffline(true);
+      await page.reload();
+    }
     await click("Настройки");
     await at("form select").first().selectOption("sun");
     await page.getByText("Готово").click();

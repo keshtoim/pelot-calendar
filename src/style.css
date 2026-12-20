@@ -830,3 +830,47 @@ form label select {
     padding: 12px;
   }
 }
+.mobileHeading {
+  display: none;
+}
+@media (max-width: 900px) {
+  .mobileHeading {
+    display: block;
+    font-size: 19px;
+    font-weight: 500;
+  }
+  header:has(.mobileHeading),
+  header:has(input) {
+    height: 56px;
+    flex-wrap: nowrap;
+  }
+  header:has(.mobileHeading) + main,
+  header:has(input) + main {
+    height: calc(100dvh - 116px);
+  }
+  header:has(.mobileHeading) + main aside,
+  header:has(.mobileHeading) + main .shade {
+    top: 56px;
+  }
+  header .primary:hover {
+    background: var(--accent);
+  }
+  article:not(.timeline) {
+    padding-bottom: 85px;
+  }
+  .week {
+    padding-bottom: 74px;
+  }
+}
+@media (max-width: 350px) {
+  header button {
+    padding: 4px;
+  }
+  header select.outline {
+    width: 79px;
+  }
+  .cell > button:first-child {
+    width: 26px;
+    height: 26px;
+  }
+}

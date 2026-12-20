@@ -7,7 +7,7 @@
     "build": "tsc && vite build && node scripts/offline.mjs",
     "dev": "vite",
     "preview": "vite preview",
-    "ui": "node tests/ui.mjs",
+    "ui": "node tests/ui.mjs && node tests/calendar.mjs",
     "apk": "npm run build && cap sync android && android\\gradlew.bat -p android assembleDebug"
   },
   "dependencies": {
