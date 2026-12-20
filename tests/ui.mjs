@@ -15,6 +15,11 @@ try {
       await click("Сохранить");
       await page.locator("form").waitFor({ state: "hidden" });
     };
+    if (process.env.OFFLINE) {
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.context().setOffline(true);
+      await page.reload();
+    }
     await add("Встреча");
     await page.reload();
     await page.locator(".chip").first().waitFor();

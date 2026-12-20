@@ -401,3 +401,9 @@ const root = createRoot(document.getElementById("root")!);
 load()
   .then((initial) => root.render(<App initial={initial} />))
   .catch(() => root.render("Не удалось открыть локальную базу"));
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  !("Capacitor" in window)
+)
+  void navigator.serviceWorker.register("./sw.js");
