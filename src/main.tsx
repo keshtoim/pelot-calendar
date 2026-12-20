@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { Sync } from "./Sync";
-import { Cloud } from "lucide-react";
+import { Week } from "./Week";
+import { Menu, Settings, Cloud } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { createRoot } from "react-dom/client";
 import {
   format,
   addMonths,
   startOfMonth,
-  startOfISOWeek,
+  startOfWeek,
   addDays,
   isSameMonth,
 } from "date-fns";
@@ -50,12 +51,30 @@ function App({ initial }: { initial: State }) {
     const timer = setInterval(() => tick(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
-  const first = startOfISOWeek(startOfMonth(date));
+  const [sunday, setSunday] = useState(localStorage.weekStart === "sun"),
+    [twelve, setTwelve] = useState(localStorage.clock === "12");
+  const [mode, modeSet] = useState("Неделя"),
+    [menu, setMenu] = useState(!matchMedia("(max-width:900px)").matches),
+    [settings, config] = useState(false),
+    [finding, find] = useState(false),
+    [rail, panel] = useState(""),
+    [hidden, hide] = useState<string[]>([]);
+  const begin = (d: Date) => startOfWeek(d, { weekStartsOn: sunday ? 0 : 1 });
+  const first = begin(startOfMonth(date));
+  const dates =
+    mode === "День"
+      ? [date]
+      : Array.from({ length: 7 }, (_, i) => addDays(begin(date), i));
+  const move = (n: number) =>
+    select(
+      mode === "Месяц" ? addMonths(date, n) : addDays(date, n * dates.length),
+    );
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
   const entries = Object.values(state.book)
     .filter((e) => !e.deleted && !e.archived)
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const selected = entries.filter((e) => e.date === day(date));
+  const shown = entries.filter((e) => !hidden.includes(e.kind));
+  const selected = shown.filter((e) => e.date === day(date));
   async function change(e: Entry) {
     const next = { ...state, book: { ...state.book, [e.id]: e } };
     try {
@@ -119,63 +138,188 @@ function App({ initial }: { initial: State }) {
       </div>
     );
   }
+  const calendar = view === "event";
+  function go(kind: Entry["kind"]) {
+    show(kind);
+    search("");
+    find(false);
+    toggle(false);
+    filter("");
+    panel("");
+    if (matchMedia("(max-width:900px)").matches) setMenu(false);
+  }
   return (
     <>
       <header>
-        <b>
-          <img src="./favicon.svg" width="32" />
-          Pelot Calendar
-        </b>
-        <label>
-          <Search size={18} />
-          <input
-            type="search"
-            placeholder="Поиск"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
-        <button title="Синхронизация" onClick={() => openSync(true)}>
-          <Cloud />
-        </button>
+        <div className="brand">
+          <button title="Меню" onClick={() => setMenu(!menu)}>
+            <Menu />
+          </button>
+          <img src="./favicon.svg" width="30" />
+          <span>Pelot Calendar</span>
+        </div>
+        {finding ? (
+          <label>
+            <Search />
+            <input
+              autoFocus
+              type="search"
+              placeholder="Поиск"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <button
+              title="Закрыть поиск"
+              onClick={() => {
+                find(false);
+                search("");
+              }}
+            >
+              <X />
+            </button>
+          </label>
+        ) : (
+          <>
+            {calendar && (
+              <>
+                <button
+                  className="outline todayBtn"
+                  onClick={() => select(new Date())}
+                >
+                  Сегодня
+                </button>
+                <button title="Назад" onClick={() => move(-1)}>
+                  <ChevronLeft />
+                </button>
+                <button title="Вперёд" onClick={() => move(1)}>
+                  <ChevronRight />
+                </button>
+                <h1>{label(date, "LLLL yyyy")}</h1>
+              </>
+            )}
+            <button className="search" title="Поиск" onClick={() => find(true)}>
+              <Search />
+            </button>
+            <button title="Настройки" onClick={() => config(true)}>
+              <Settings />
+            </button>
+            {calendar && (
+              <select
+                aria-label="Режим"
+                className="outline"
+                value={mode}
+                onChange={(e) => modeSet(e.target.value)}
+              >
+                {["День", "Неделя", "Месяц"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
+        <nav>
+          {tabs.map(([kind, name, Icon]) => (
+            <button
+              key={kind}
+              title={name}
+              className={view === kind ? "active" : ""}
+              onClick={() => go(kind)}
+            >
+              <Icon />
+              <span>{name}</span>
+            </button>
+          ))}
+        </nav>
         <button
           className="primary"
-          onClick={() => edit(create(view, view === "event" ? day(date) : ""))}
+          onClick={() => edit(create(view, calendar ? day(date) : ""))}
         >
-          <Plus /> <span>Создать</span>
+          <Plus />
+          <span>Создать</span>
         </button>
       </header>
       <main>
-        <aside>
-          <nav>
-            {tabs.map(([kind, name, Icon]) => (
-              <button
-                key={kind}
-                className={view === kind ? "active" : ""}
-                onClick={() => {
-                  show(kind);
-                  search("");
-                  toggle(false);
-                  filter("");
-                }}
-              >
-                <Icon />
-                {name}
+        {menu && (
+          <>
+            <div className="shade" onClick={() => setMenu(false)} />
+            <aside>
+              {calendar ? (
+                <>
+                  <div className="bar">
+                    <h3>{label(date, "LLLL yyyy")}</h3>
+                    <button
+                      title="Предыдущий месяц"
+                      onClick={() => select(addMonths(date, -1))}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    <button
+                      title="Следующий месяц"
+                      onClick={() => select(addMonths(date, 1))}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </div>
+                  <div className="mini">
+                    {days.slice(0, 7).map((d) => (
+                      <small key={day(d)}>{label(d, "EEEEEE")}</small>
+                    ))}
+                    {days.map((d) => (
+                      <button
+                        key={day(d)}
+                        className={
+                          day(d) === day(now)
+                            ? "today"
+                            : day(d) === day(date)
+                              ? "active"
+                              : !isSameMonth(d, date)
+                                ? "muted"
+                                : ""
+                        }
+                        onClick={() => {
+                          select(d);
+                          go("event");
+                        }}
+                      >
+                        {d.getDate()}
+                      </button>
+                    ))}
+                  </div>
+                  <details open>
+                    <summary>Мои календари</summary>
+                    {tabs.map(([kind, name]) => (
+                      <label key={kind}>
+                        <input
+                          type="checkbox"
+                          checked={!hidden.includes(kind)}
+                          onChange={() =>
+                            hide(
+                              hidden.includes(kind)
+                                ? hidden.filter((k) => k !== kind)
+                                : [...hidden, kind],
+                            )
+                          }
+                        />
+                        {kind === "event" ? "События" : name}
+                      </label>
+                    ))}
+                  </details>
+                  <h3>{label(date, "d MMMM, EEE")}</h3>
+                  {selected.map(card)}
+                </>
+              ) : (
+                <h2>{view === "task" ? "Задачи" : "Заметки"}</h2>
+              )}
+              <button onClick={() => openSync(true)}>
+                <Cloud />
+                Синхронизация
               </button>
-            ))}
-          </nav>
-          <section>
-            <small>ПЛАН НА ДЕНЬ</small>
-            <h2>{label(date, "d MMMM, EEE")}</h2>
-            {selected.map(card)}
-            {!selected.length && <p>На этот день планов нет</p>}
-            <button onClick={() => edit(create("event", day(date)))}>
-              <Plus size={17} />
-              Событие
-            </button>
-          </section>
-        </aside>
-        <article>
+            </aside>
+          </>
+        )}
+        <article
+          className={calendar && !query && mode !== "Месяц" ? "timeline" : ""}
+        >
           {query ? (
             <>
               <h2>Результаты поиска</h2>
@@ -220,26 +364,20 @@ function App({ initial }: { initial: State }) {
                 </p>
               )}
             </>
+          ) : mode !== "Месяц" ? (
+            <Week
+              dates={dates}
+              entries={shown}
+              now={now}
+              twelve={twelve}
+              edit={edit}
+              select={(d) => {
+                select(d);
+                modeSet("День");
+              }}
+            />
           ) : (
             <>
-              <div className="bar">
-                <h1>{label(date, "LLLL yyyy")}</h1>
-                <button
-                  title="Назад"
-                  onClick={() => select(addMonths(date, -1))}
-                >
-                  <ChevronLeft />
-                </button>
-                <button
-                  title="Вперёд"
-                  onClick={() => select(addMonths(date, 1))}
-                >
-                  <ChevronRight />
-                </button>
-                <button className="outline" onClick={() => select(new Date())}>
-                  Сегодня
-                </button>
-              </div>
               <div className="grid">
                 {days.slice(0, 7).map((d) => (
                   <small key={day(d)}>{label(d, "EEEEEE")}</small>
@@ -264,7 +402,7 @@ function App({ initial }: { initial: State }) {
                       >
                         {d.getDate()}
                       </button>
-                      {entries
+                      {shown
                         .filter((e) => e.date === key)
                         .map((e) => (
                           <button
@@ -286,7 +424,78 @@ function App({ initial }: { initial: State }) {
             </>
           )}
         </article>
+        {rail && (
+          <section>
+            <div className="bar">
+              <h2>{rail === "task" ? "Задачи" : "Заметки"}</h2>
+              <button title="Закрыть панель" onClick={() => panel("")}>
+                <X />
+              </button>
+            </div>
+            <button
+              onClick={() => edit(create(rail === "task" ? "task" : "note"))}
+            >
+              <Plus />
+              Добавить
+            </button>
+            {entries.filter((e) => e.kind === rail).map(card)}
+          </section>
+        )}
+        <div className="rail">
+          {tabs.slice(1).map(([kind, name, Icon]) => (
+            <button
+              key={kind}
+              title={"Панель: " + name}
+              className={rail === kind ? "active" : ""}
+              onClick={() => panel(rail === kind ? "" : kind)}
+            >
+              <Icon />
+            </button>
+          ))}
+          <button title="Синхронизация" onClick={() => openSync(true)}>
+            <Cloud />
+          </button>
+        </div>
       </main>
+      {settings && (
+        <div className="veil">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              config(false);
+            }}
+          >
+            <h2>Настройки</h2>
+            <label>
+              Начало недели
+              <select
+                value={sunday ? "sun" : "mon"}
+                onChange={(e) => {
+                  localStorage.weekStart = e.target.value;
+                  setSunday(e.target.value === "sun");
+                }}
+              >
+                <option value="mon">Понедельник</option>
+                <option value="sun">Воскресенье</option>
+              </select>
+            </label>
+            <label>
+              Время
+              <select
+                value={twelve ? "12" : "24"}
+                onChange={(e) => {
+                  localStorage.clock = e.target.value;
+                  setTwelve(e.target.value === "12");
+                }}
+              >
+                <option>24</option>
+                <option>12</option>
+              </select>
+            </label>
+            <button className="primary">Готово</button>
+          </form>
+        </div>
+      )}
       {sync && (
         <Sync
           state={state}
