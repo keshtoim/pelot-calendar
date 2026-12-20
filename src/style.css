@@ -719,3 +719,114 @@ form label select {
     --axis: 38px;
   }
 }
+.board {
+  background: transparent;
+  padding: 2px 12px;
+  border-radius: 0;
+}
+.tasks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+}
+.list {
+  background: var(--paper);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  width: min(680px, 100%);
+  overflow-wrap: anywhere;
+}
+.list:not(:only-child) {
+  flex: 1 1 345px;
+  max-width: 680px;
+}
+.list h2 {
+  font-size: 18px;
+  font-weight: 500;
+  margin: 0 0 10px;
+}
+.quick {
+  color: var(--accent);
+  padding-left: 0;
+  gap: 14px;
+}
+.taskMenu button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 14px;
+  border-radius: 20px;
+}
+.taskMenu details {
+  margin: 25px 0 12px;
+}
+.taskMenu label {
+  overflow-wrap: anywhere;
+}
+.taskMenu small {
+  margin-left: auto;
+}
+.taskMenu input,
+.taskRow input[type="checkbox"] {
+  flex: none;
+}
+.taskRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 6px 0;
+}
+.taskRow > button {
+  padding: 5px;
+}
+.taskRow svg {
+  width: 16px;
+  height: 16px;
+}
+.taskRow input[type="checkbox"] {
+  appearance: none;
+  border: 1.6px solid var(--dim);
+  border-radius: 50%;
+  padding: 0;
+  margin: 6px 10px 0 0;
+}
+.taskRow input:checked {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--paper);
+}
+.taskBody {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  display: block;
+  text-align: left;
+  overflow-wrap: anywhere;
+  width: 100%;
+  padding: 5px 0;
+}
+.due {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: 12px;
+  padding: 3px 10px;
+  gap: 5px;
+}
+.list input:not([type="checkbox"]) {
+  background: var(--bg);
+  width: 100%;
+}
+.taskBody p {
+  white-space: pre-wrap;
+  margin: 0 0 6px;
+}
+@media (max-width: 900px) {
+  .board {
+    padding: 4px;
+  }
+  .list {
+    padding: 12px;
+  }
+}

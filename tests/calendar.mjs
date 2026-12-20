@@ -33,6 +33,26 @@ try {
     await page.getByText("Сохранить").click();
     await at("form").waitFor({ state: "hidden" });
     await shot("tasks");
+    await at(".quick").click();
+    const input = page.getByLabel("Текст задачи");
+    await input.fill("Тест");
+    await input.press("Enter");
+    await page.getByText("Тест", { exact: true }).click();
+    await input.fill("Изменено");
+    await input.press("Enter");
+    await page.getByText("Изменено").waitFor();
+    await at(".taskRow").last().getByTitle("Пометить").click();
+    if (width > 900) {
+      await page.getByText("Помеченные").click();
+      assert.equal(await at(".taskRow").count(), 1);
+      await page.getByText("Все задачи").click();
+      assert.equal(await at(".taskRow").count(), 2);
+      page.once("dialog", (d) => d.accept("Дом"));
+      await page.getByText("Создать список").click();
+      await at(".list h2").getByText("Дом").waitFor();
+      await at(".taskMenu label input").last().uncheck();
+      assert.equal(await at(".list").count(), 1);
+    }
     await click("Календарь");
     await at(".allDay .task").click();
     await at("form input[type=time]").fill("17:15");

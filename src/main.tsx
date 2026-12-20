@@ -1,3 +1,4 @@
+import { useTasks } from "./Tasks";
 import { useState, useEffect } from "react";
 import { Sync } from "./Sync";
 import { Week } from "./Week";
@@ -139,6 +140,18 @@ function App({ initial }: { initial: State }) {
     );
   }
   const calendar = view === "event";
+  const lists = useTasks(
+    Object.values(state.book),
+    archive,
+    toggle,
+    edit,
+    change,
+    now,
+    twelve,
+    () => {
+      if (matchMedia("(max-width:900px)").matches) setMenu(false);
+    },
+  );
   function go(kind: Entry["kind"]) {
     show(kind);
     search("");
@@ -307,8 +320,10 @@ function App({ initial }: { initial: State }) {
                   <h3>{label(date, "d MMMM, EEE")}</h3>
                   {selected.map(card)}
                 </>
+              ) : view === "task" ? (
+                lists.sidebar
               ) : (
-                <h2>{view === "task" ? "Задачи" : "Заметки"}</h2>
+                <h2>Заметки</h2>
               )}
               <button onClick={() => openSync(true)}>
                 <Cloud />
@@ -318,13 +333,21 @@ function App({ initial }: { initial: State }) {
           </>
         )}
         <article
-          className={calendar && !query && mode !== "Месяц" ? "timeline" : ""}
+          className={
+            calendar && !query && mode !== "Месяц"
+              ? "timeline"
+              : view === "task" && !query
+                ? "board"
+                : ""
+          }
         >
           {query ? (
             <>
               <h2>Результаты поиска</h2>
               {results.length ? results.map(card) : <p>Ничего не найдено</p>}
             </>
+          ) : view === "task" ? (
+            lists.board
           ) : view !== "event" ? (
             <>
               <div className="bar">
@@ -550,11 +573,17 @@ function App({ initial }: { initial: State }) {
             </div>
             {draft.kind !== "event" && (
               <input
+                list={draft.kind === "task" ? "lists" : undefined}
                 placeholder={draft.kind === "note" ? "Ярлык" : "Список"}
                 value={draft.group}
                 onChange={(e) => edit({ ...draft, group: e.target.value })}
               />
             )}
+            <datalist id="lists">
+              {lists.groups.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </datalist>
             <textarea
               placeholder="Описание"
               rows={5}
