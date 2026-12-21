@@ -1,3 +1,5 @@
+import { Description } from "./EventFields";
+import { occurs } from "./intervals";
 import { dayMarks, eventStyle } from "./calendarStyles";
 import { CalendarMenu } from "./CalendarMenu";
 import { calendarOf, updateCalendar } from "./calendars";
@@ -137,7 +139,7 @@ function App({ initial }: { initial: State }) {
     }
     edit(e);
   }
-  const selected = shown.filter((e) => e.date === day(date));
+  const selected = shown.filter((e) => occurs(e, day(date)));
   const [notice, notify] = useState<{ message: string; undo?: Entry }>();
   useEffect(() => {
     if (!notice) return;
@@ -184,7 +186,7 @@ function App({ initial }: { initial: State }) {
     }
   }
   const results = entries.filter((e) =>
-    [e.title, e.text, e.group]
+    [e.title, e.text, e.group, e.place, e.link]
       .join(" ")
       .toLowerCase()
       .includes(query.toLowerCase()),
@@ -225,7 +227,11 @@ function App({ initial }: { initial: State }) {
               ? calendarOf(e, state.calendars).title
               : e.group}
           </small>
-          {e.text && <small>{e.text}</small>}
+          {e.text && (
+            <small>
+              <Description entry={e} />
+            </small>
+          )}
         </button>
         {e.kind !== "event" && (
           <button
@@ -609,7 +615,7 @@ function App({ initial }: { initial: State }) {
                         {d.getDate()}
                       </button>
                       {shown
-                        .filter((e) => e.date === key)
+                        .filter((e) => occurs(e, key))
                         .map((e) => (
                           <button
                             className={"chip " + e.kind}
@@ -620,7 +626,7 @@ function App({ initial }: { initial: State }) {
                               edit(e);
                             }}
                           >
-                            {e.time} {e.title}
+                            {e.date === key ? e.time : "↪"} {e.title}
                           </button>
                         ))}
                     </div>

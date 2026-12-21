@@ -1257,7 +1257,7 @@ body:has(.veil) .snack:has(button) {
   overflow-wrap: anywhere;
 }
 .calendarName:before,
-.item[style*="--calendar-color"] strong:before {
+.item[style*="--calendar-color"] > strong:before {
   content: "";
   display: inline-block;
   width: 12px;
@@ -1266,7 +1266,7 @@ body:has(.veil) .snack:has(button) {
   background: var(--calendar-color);
   flex: none;
 }
-.item[style*="--calendar-color"] strong:before {
+.item[style*="--calendar-color"] > strong:before {
   margin-right: 7px;
 }
 .agendaDay > div button:before,
@@ -1403,4 +1403,42 @@ body:has(.veil) .snack:has(button) {
 }
 .editor form label.calendarName {
   min-width: 0;
+}
+.blockTitle {
+  position: absolute;
+  left: 4px;
+  right: 3px;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.editor.expanded form {
+  display: flex;
+  flex-direction: column;
+  max-height: 100dvh;
+  padding-bottom: 0;
+}
+.editor.expanded form > * {
+  flex-shrink: 0;
+}
+.editor.expanded footer {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.editor.expanded form .bar:first-child {
+  top: 0;
+}
+.editor.expanded form .eventOptions {
+  padding-bottom: 12px;
+}
+.editor.expanded form {
+  scroll-padding-bottom: 90px;
+}
+.editor.expanded form {
+  scroll-padding-bottom: 110px;
+}
+.editor.expanded .eventOptions textarea {
+  scroll-margin-bottom: 100px;
 }

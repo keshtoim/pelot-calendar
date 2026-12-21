@@ -53,6 +53,16 @@ try {
     await click("Сохранить");
     await at(".editor").waitFor({ state: "hidden" });
     await p.reload();
+    await at(".slot.event").first().waitFor();
+    assert.equal(await at(".slot.event").count(), 3);
+    assert.equal(
+      await at(".slot.event")
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(23, 100, 132)",
+    );
+    assert.match(await at(".slot.event").last().innerText(), /00:00–09:00/);
+    await shot("multi");
     await at(".slot.event").first().click();
     await at(".editor .rich strong").waitFor();
     assert.equal(
@@ -66,6 +76,18 @@ try {
     await field("Весь день").check();
     await click("Сохранить");
     await at(".editor").waitFor({ state: "hidden" });
+    assert.equal(await at(".allDay .event").count(), 3);
+    for (const [mode, selector, n] of [
+      ["День", ".allDay .event", 1],
+      ["3 дня", ".allDay .event", 3],
+      ["4 дня", ".allDay .event", 3],
+      ["Месяц", ".grid .chip.event", 3],
+      ["Год", ".year [data-mark=true]", 3],
+      ["Расписание", ".agendaDay>div button", 3],
+    ]) {
+      await at("header select").selectOption(mode);
+      assert.equal(await at(selector).count(), n, mode);
+    }
     console.log(width, "editor OK");
   }
 } finally {

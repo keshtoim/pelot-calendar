@@ -1,3 +1,4 @@
+import { occurs } from "./intervals";
 import { type Registry } from "./calendars";
 import { eventStyle, dayMarks } from "./calendarStyles";
 import { addDays, format, startOfWeek, isSameMonth, parseISO } from "date-fns";
@@ -78,7 +79,7 @@ export function Overview({
           <div>
             {!marked.has(key(d)) && <p>Нет записей</p>}
             {entries
-              .filter((e) => e.date === key(d))
+              .filter((e) => occurs(e, key(d)))
               .map((e) => (
                 <button
                   className={e.done ? "done" : ""}
@@ -87,12 +88,14 @@ export function Overview({
                   onClick={() => edit(e)}
                 >
                   <small>
-                    {e.time
-                      ? format(
-                          parseISO(e.date + "T" + e.time),
-                          twelve ? "h:mm a" : "HH:mm",
-                        )
-                      : "Весь день"}
+                    {e.date !== key(d)
+                      ? "Продолжение"
+                      : e.time
+                        ? format(
+                            parseISO(e.date + "T" + e.time),
+                            twelve ? "h:mm a" : "HH:mm",
+                          )
+                        : "Весь день"}
                   </small>
                   {e.title}
                 </button>

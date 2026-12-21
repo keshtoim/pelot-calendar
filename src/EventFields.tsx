@@ -131,7 +131,7 @@ export function EventDates({
 }
 export function Description({ entry }: { entry: Entry }) {
   return (
-    <p className="rich">
+    <span className="rich">
       {entry.format !== "markdown"
         ? entry.text
         : entry.text
@@ -147,7 +147,7 @@ export function Description({ entry }: { entry: Entry }) {
                 <s key={i}>{s.slice(2, -2)}</s>
               ),
             )}
-    </p>
+    </span>
   );
 }
 export function EventOptions({

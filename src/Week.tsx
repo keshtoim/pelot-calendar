@@ -1,9 +1,10 @@
+import { occurs } from "./intervals";
 import { type Registry } from "./calendars";
 import { eventStyle } from "./calendarStyles";
 import { useState, useEffect, type PointerEvent } from "react";
 import { layout, timeAt, minutes as at } from "./intervals";
 import { useRef, useLayoutEffect } from "react";
-import { format, addDays, addMinutes, parseISO } from "date-fns";
+import { format, addMinutes, parseISO } from "date-fns";
 import { ru } from "date-fns/locale";
 import { create, type Entry } from "./model";
 const day = (d: Date) => format(d, "yyyy-MM-dd");
@@ -33,6 +34,10 @@ export function Week({
   useLayoutEffect(() => {
     const el = scroll.current!;
     el.scrollTop = Math.max(0, current - el.clientHeight * 0.55);
+    const align = () => el.style.setProperty("--scroll", el.scrollTop + "px");
+    align();
+    el.addEventListener("scroll", align, { passive: true });
+    return () => el.removeEventListener("scroll", align);
   }, []);
   const [preview, draw] = useState<Entry>();
   const drag = useRef<{
@@ -168,7 +173,7 @@ export function Week({
                   edit(create("event", day(d)));
               }}
             >
-              {entries.filter((e) => e.date === day(d) && !e.time).map(chip)}
+              {entries.filter((e) => occurs(e, day(d)) && !e.time).map(chip)}
             </div>
           ))}
         </div>
@@ -227,43 +232,52 @@ export function Week({
                   {preview.time} · {preview.duration} мин
                 </div>
               )}
-              {layout(entries, key, day(addDays(d, -1))).map(
-                ({ e, from, to, lane, count }) => {
-                  const date = parseISO(e.date + "T" + e.time);
-                  return (
-                    <button
-                      key={e.id}
-                      data-id={e.id}
-                      title={e.title}
-                      className={"slot " + e.kind + (e.done ? " done" : "")}
-                      style={{
-                        ...eventStyle(e, calendars),
-                        top: from * 0.8,
-                        height: Math.max(10, (to - from) * 0.8 - 2),
-                        width: `calc(${100 / count}% - 3px)`,
-                        left: `${(100 * lane) / count}%`,
-                      }}
-                      onClick={(ev) =>
-                        edit(e, { x: ev.clientX, y: ev.clientY })
-                      }
-                    >
-                      {e.date === key && <span className="resize" />}
-                      {e.kind === "event" ? (
-                        <>
-                          {e.title}
-                          <br />
-                          {clock(date)}–{clock(addMinutes(date, e.duration))}
-                        </>
-                      ) : (
-                        <>
-                          {e.kind === "task" ? "○ " : ""}
-                          {e.title}, {clock(date)}
-                        </>
-                      )}
-                    </button>
-                  );
-                },
-              )}
+              {layout(entries, key).map(({ e, from, to, lane, count }) => {
+                const date = parseISO(e.date + "T" + e.time);
+                const showTime = (t: number) =>
+                  t === 1440
+                    ? "24:00"
+                    : twelve
+                      ? clock(parseISO("2000-01-01T" + timeAt(t)))
+                      : timeAt(t);
+                return (
+                  <button
+                    key={e.id}
+                    data-id={e.id}
+                    title={e.title}
+                    className={"slot " + e.kind + (e.done ? " done" : "")}
+                    style={{
+                      ...eventStyle(e, calendars),
+                      top: from * 0.8,
+                      height: Math.max(10, (to - from) * 0.8 - 2),
+                      width: `calc(${100 / count}% - 3px)`,
+                      left: `${(100 * lane) / count}%`,
+                    }}
+                    onClick={(ev) => edit(e, { x: ev.clientX, y: ev.clientY })}
+                  >
+                    {e.date === key && at(e.time) + e.duration <= 1440 && (
+                      <span className="resize" />
+                    )}
+                    {e.kind === "event" ? (
+                      <span
+                        className="blockTitle"
+                        style={{
+                          top: `clamp(1px, calc(var(--scroll,0px) - ${from * 0.8}px + 4px), ${Math.max(1, (to - from) * 0.8 - 33)}px)`,
+                        }}
+                      >
+                        {e.title}
+                        <br />
+                        {showTime(from)}–{showTime(to)}
+                      </span>
+                    ) : (
+                      <>
+                        {e.kind === "task" ? "○ " : ""}
+                        {e.title}, {clock(date)}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
               {key === day(now) && <i style={{ top: current }} />}
             </div>
           );
