@@ -54,3 +54,55 @@ test("31 число, високосный день, второй и послед
     ["2026-12-28", "2027-01-25"],
   );
 });
+import { expand, revise } from "../src/series.ts";
+import {
+  backup,
+  restore,
+  migrate,
+  snapshot,
+  readSnapshot,
+} from "../src/data.ts";
+test("Исключение, перенос за границу окна и восстановление серии", () => {
+  const e = series("2026-12-21", "daily", { count: 5 });
+  const book = { [e.id]: e };
+  const rows = expand(book, e.date, "2026-12-31");
+  const moved = revise(book, { ...rows[1], date: "2027-05-01" }, "one");
+  const skipped = revise(moved, { ...rows[2], deleted: true }, "one");
+  assert.equal(expand(skipped, e.date, "2026-12-31").length, 3);
+  assert.equal(expand(skipped, "2027-05-01", "2027-05-02").length, 1);
+  assert.equal(Object.keys(skipped).length, 1);
+  const state = { ...migrate(null, null), book: skipped };
+  assert.deepEqual(restore(migrate(null, null), backup(state)).book, skipped);
+  assert.deepEqual(readSnapshot(snapshot(state)).book, skipped);
+});
+test("Изменение хвоста сохраняет счётчик и не меняет начало", () => {
+  const e = series("2026-12-21", "daily", { count: 5 });
+  const b = { [e.id]: e };
+  const [, second, third] = expand(b, e.date, "2027-01-01");
+  const changed = revise(b, { ...third, title: "Б" }, "future");
+  assert.deepEqual(
+    expand(changed, e.date, "2027-01-01").map((e) => e.title),
+    ["", "", "Б", "Б", "Б"],
+  );
+  assert.equal(
+    expand(
+      revise(b, { ...second, deleted: true }, "future"),
+      e.date,
+      "2027-01-01",
+    ).length,
+    1,
+  );
+  assert.equal(
+    expand(revise(b, { ...third, deleted: true }, "all"), e.date, "2027-01-01")
+      .length,
+    0,
+  );
+  assert.equal(
+    expand(
+      revise(b, { ...third, title: "В" }, "all"),
+      e.date,
+      "2027-01-01",
+    ).filter((r) => r.title === "В").length,
+    5,
+  );
+});

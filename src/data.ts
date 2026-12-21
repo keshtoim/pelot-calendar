@@ -1,29 +1,41 @@
 import { rule } from "./repeat.ts";
 import { initial, registry, reassign, personal } from "./calendars.ts";
 import { z } from "zod";
-const entry = z
-  .strictObject({
-    id: z.uuid(),
+const fieldsOfEntry = z.strictObject({
+  id: z.uuid(),
+
+  place: z.string().optional(),
+  link: z.url({ protocol: /^https?$/ }).optional(),
+  busy: z.boolean().optional(),
+  eventColor: z.number().int().min(0).max(7).optional(),
+  format: z.literal("markdown").optional(),
+  calendarId: z.uuid().optional(),
+  kind: z.enum(["event", "task", "note"]),
+  title: z.string(),
+  text: z.string(),
+  date: z.union([z.literal(""), z.iso.date()]),
+  time: z.union([z.literal(""), z.iso.time()]),
+  duration: z.number().int().min(1).max(527040).optional(),
+  done: z.boolean(),
+  pinned: z.boolean(),
+  group: z.string(),
+  color: z.number().int().min(0).max(3),
+  archived: z.boolean(),
+  deleted: z.boolean(),
+});
+const entry = fieldsOfEntry
+  .extend({
     repeat: rule.optional(),
-    place: z.string().optional(),
-    link: z.url({ protocol: /^https?$/ }).optional(),
-    busy: z.boolean().optional(),
-    eventColor: z.number().int().min(0).max(7).optional(),
-    format: z.literal("markdown").optional(),
-    calendarId: z.uuid().optional(),
-    kind: z.enum(["event", "task", "note"]),
-    title: z.string(),
-    text: z.string(),
-    date: z.union([z.literal(""), z.iso.date()]),
-    time: z.union([z.literal(""), z.iso.time()]),
-    duration: z.number().int().min(1).max(527040).optional(),
-    done: z.boolean(),
-    pinned: z.boolean(),
-    group: z.string(),
-    color: z.number().int().min(0).max(3),
-    archived: z.boolean(),
-    deleted: z.boolean(),
+    exceptions: z
+      .record(
+        z.iso.date(),
+        fieldsOfEntry
+          .extend({ duration: z.number().int().min(1).max(527040) })
+          .nullable(),
+      )
+      .optional(),
   })
+  .refine((e) => !e.repeat || !!e.date)
   .transform((e) => ({
     ...e,
     duration: e.duration ?? (e.kind === "event" ? 60 : 30),

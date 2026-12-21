@@ -1,6 +1,9 @@
 import type { Rule } from "./repeat";
-export type Entry = {
+export type Entry = Single & {
   repeat?: Rule;
+  exceptions?: Record<string, Single | null>;
+};
+export type Single = {
   id: string;
   calendarId?: string;
   place?: string;
