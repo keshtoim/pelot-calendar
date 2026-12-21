@@ -1,3 +1,5 @@
+import { calendarOf, personal, type Registry } from "./calendars";
+import { eventStyle } from "./calendarStyles";
 import { useState } from "react";
 import { Clock, X, Trash2, Pencil, Copy } from "lucide-react";
 import { format, parseISO, addMinutes } from "date-fns";
@@ -5,6 +7,7 @@ import { ru } from "date-fns/locale";
 import type { Entry } from "./model";
 const names = { event: "Мероприятие", task: "Задача", note: "Заметка" };
 export function Editor({
+  calendars,
   draft,
   original,
   edit,
@@ -14,6 +17,7 @@ export function Editor({
   twelve,
   anchor,
 }: {
+  calendars: Registry;
   draft: Entry;
   original?: Entry;
   edit: (v?: Entry) => void;
@@ -83,6 +87,9 @@ export function Editor({
             </button>
           </footer>
           <h2>{draft.title}</h2>
+          <div className="calendarName" style={eventStyle(draft, calendars)}>
+            {calendarOf(draft, calendars).title}
+          </div>
           <div className="bar">
             <Clock />
             {format(date, "EEEE, d MMMM", { locale: ru })} ·{" "}
@@ -125,6 +132,7 @@ export function Editor({
                 edit({
                   ...draft,
                   kind: draft.kind === "task" ? "event" : "task",
+                  calendarId: undefined,
                 })
               }
             >
@@ -189,6 +197,30 @@ export function Editor({
             <option key={g}>{g}</option>
           ))}
         </datalist>
+        {draft.kind === "event" && (
+          <label className="calendarName" style={eventStyle(draft, calendars)}>
+            Календарь
+            <select
+              aria-label="Календарь мероприятия"
+              value={calendarOf(draft, calendars).id}
+              onChange={(e) =>
+                edit({
+                  ...draft,
+                  calendarId:
+                    e.target.value === personal ? undefined : e.target.value,
+                })
+              }
+            >
+              {Object.values(calendars)
+                .filter((c) => !c.deleted)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <textarea
           placeholder="Описание"
           rows={3}

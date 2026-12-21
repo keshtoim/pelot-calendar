@@ -1,3 +1,5 @@
+import { type Registry } from "./calendars";
+import { eventStyle } from "./calendarStyles";
 import { useState, useEffect, type PointerEvent } from "react";
 import { layout, timeAt, minutes as at } from "./intervals";
 import { useRef, useLayoutEffect } from "react";
@@ -7,6 +9,7 @@ import { create, type Entry } from "./model";
 const day = (d: Date) => format(d, "yyyy-MM-dd");
 const minutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
 export function Week({
+  calendars,
   change,
   dates,
   now,
@@ -15,6 +18,7 @@ export function Week({
   select,
   twelve,
 }: {
+  calendars: Registry;
   change: (e: Entry) => Promise<void>;
   dates: Date[];
   now: Date;
@@ -124,6 +128,7 @@ export function Week({
       <button
         key={e.id}
         title={e.title}
+        style={eventStyle(e, calendars)}
         className={"chip " + e.kind + (e.done ? " done" : "")}
         onClick={(ev) => edit(e, { x: ev.clientX, y: ev.clientY })}
       >
@@ -232,6 +237,7 @@ export function Week({
                       title={e.title}
                       className={"slot " + e.kind + (e.done ? " done" : "")}
                       style={{
+                        ...eventStyle(e, calendars),
                         top: from * 0.8,
                         height: Math.max(10, (to - from) * 0.8 - 2),
                         width: `calc(${100 / count}% - 3px)`,

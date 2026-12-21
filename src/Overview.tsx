@@ -1,8 +1,11 @@
+import { type Registry } from "./calendars";
+import { eventStyle, dayMarks } from "./calendarStyles";
 import { addDays, format, startOfWeek, isSameMonth, parseISO } from "date-fns";
 import { ru } from "date-fns/locale";
 import type { Entry } from "./model";
 const key = (d: Date) => format(d, "yyyy-MM-dd");
 export function Overview({
+  calendars,
   year,
   date,
   now,
@@ -12,6 +15,7 @@ export function Overview({
   edit,
   twelve,
 }: {
+  calendars: Registry;
   year: boolean;
   date: Date;
   now: Date;
@@ -21,7 +25,7 @@ export function Overview({
   edit: (e: Entry) => void;
   twelve: boolean;
 }) {
-  const marked = new Set(entries.map((e) => e.date));
+  const marked = dayMarks(entries, calendars);
   if (year)
     return (
       <div className="year">
@@ -44,6 +48,7 @@ export function Overview({
                       key={i}
                       title={key(d)}
                       data-mark={marked.has(key(d))}
+                      style={marked.get(key(d))}
                       className={key(d) === key(now) ? "today" : ""}
                       onClick={() => open(d)}
                     >
@@ -78,6 +83,7 @@ export function Overview({
                 <button
                   className={e.done ? "done" : ""}
                   key={e.id}
+                  style={eventStyle(e, calendars)}
                   onClick={() => edit(e)}
                 >
                   <small>

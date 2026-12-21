@@ -1245,3 +1245,48 @@ body:has(.veil) .snack:has(button) {
     height: 40px;
   }
 }
+.slot.event,
+.chip.event {
+  background: var(--calendar-color, #525861);
+  color: white;
+}
+.calendarName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.calendarName:before,
+.item[style*="--calendar-color"] strong:before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--calendar-color);
+  flex: none;
+}
+.item[style*="--calendar-color"] strong:before {
+  margin-right: 7px;
+}
+.agendaDay > div button:before,
+.mini button[data-mark="true"]:not(.today):after {
+  background: var(--calendar-color, var(--accent));
+}
+.mini button[data-mark="true"]:not(.today):after {
+  width: 4px;
+  height: 4px;
+}
+.editor label.calendarName select {
+  min-width: 0;
+  max-width: 64%;
+  text-overflow: ellipsis;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .calendarName:before,
+  html:not([data-theme="light"])
+    .mini
+    button[data-mark="true"]:not(.today):after {
+    outline: 1px solid #fff6;
+  }
+}

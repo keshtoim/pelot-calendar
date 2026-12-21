@@ -1,3 +1,4 @@
+import { dayMarks, eventStyle } from "./calendarStyles";
 import { CalendarMenu } from "./CalendarMenu";
 import { calendarOf, updateCalendar } from "./calendars";
 import { Overview } from "./Overview";
@@ -122,6 +123,20 @@ function App({ initial }: { initial: State }) {
         e.kind === "event" ? calendarOf(e, state.calendars).id : e.kind,
       ),
   );
+  const marks = dayMarks(shown, state.calendars);
+  function startEntry(e: Entry) {
+    if (
+      e.kind === "event" &&
+      !state.book[e.id] &&
+      hidden.includes("personal")
+    ) {
+      const other = Object.values(state.calendars).find(
+        (c) => !c.deleted && !hidden.includes(c.id),
+      );
+      if (other) e = { ...e, calendarId: other.id };
+    }
+    edit(e);
+  }
   const selected = shown.filter((e) => e.date === day(date));
   const [notice, notify] = useState<{ message: string; undo?: Entry }>();
   useEffect(() => {
@@ -139,6 +154,14 @@ function App({ initial }: { initial: State }) {
       setState(next);
       await save(next);
       const previous = state.book[e.id];
+      if (
+        e.kind === "event" &&
+        !e.deleted &&
+        (!previous || previous.calendarId !== e.calendarId)
+      )
+        hide((ids) =>
+          ids.filter((id) => id !== calendarOf(e, state.calendars).id),
+        );
       notify(undefined);
       if (previous && !undo) {
         const message = e.deleted
@@ -188,12 +211,19 @@ function App({ initial }: { initial: State }) {
             onChange={() => change({ ...e, done: !e.done })}
           />
         )}
-        <button className="item" onClick={() => edit(e)}>
+        <button
+          className="item"
+          style={eventStyle(e, state.calendars)}
+          onClick={() => edit(e)}
+        >
           <strong style={{ textDecoration: e.done ? "line-through" : "" }}>
             {e.time} {e.title}
           </strong>
           <small>
-            {e.date} {e.group}
+            {e.date}{" "}
+            {e.kind === "event"
+              ? calendarOf(e, state.calendars).title
+              : e.group}
           </small>
           {e.text && <small>{e.text}</small>}
         </button>
@@ -248,7 +278,8 @@ function App({ initial }: { initial: State }) {
         return;
       }
       if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.code === "KeyC") edit(create(view, calendar ? day(date) : ""));
+      if (e.code === "KeyC")
+        startEntry(create(view, calendar ? day(date) : ""));
       else if (e.code === "Slash") {
         e.preventDefault();
         find(true);
@@ -381,7 +412,7 @@ function App({ initial }: { initial: State }) {
         </nav>
         <button
           className="primary"
-          onClick={() => edit(create(view, calendar ? day(date) : ""))}
+          onClick={() => startEntry(create(view, calendar ? day(date) : ""))}
         >
           <Plus />
           <span>Создать</span>
@@ -416,7 +447,8 @@ function App({ initial }: { initial: State }) {
                     {days.map((d) => (
                       <button
                         key={day(d)}
-                        data-mark={shown.some((e) => e.date === day(d))}
+                        data-mark={marks.has(day(d))}
+                        style={marks.get(day(d))}
                         className={
                           day(d) === day(now)
                             ? "today"
@@ -519,6 +551,7 @@ function App({ initial }: { initial: State }) {
             </>
           ) : overview ? (
             <Overview
+              calendars={state.calendars}
               year={mode === "Год"}
               now={now}
               date={date}
@@ -533,6 +566,7 @@ function App({ initial }: { initial: State }) {
             />
           ) : mode !== "Месяц" ? (
             <Week
+              calendars={state.calendars}
               key={scrollKey}
               change={change}
               dates={dates}
@@ -541,7 +575,7 @@ function App({ initial }: { initial: State }) {
               twelve={twelve}
               edit={(e, point) => {
                 position(point);
-                edit(e);
+                startEntry(e);
               }}
               select={(d) => {
                 select(d);
@@ -565,7 +599,7 @@ function App({ initial }: { initial: State }) {
                         (key === day(date) ? "chosen" : "")
                       }
                       onClick={() => select(d)}
-                      onDoubleClick={() => edit(create("event", key))}
+                      onDoubleClick={() => startEntry(create("event", key))}
                     >
                       <button
                         className={key === day(now) ? "today" : ""}
@@ -578,7 +612,8 @@ function App({ initial }: { initial: State }) {
                         .filter((e) => e.date === key)
                         .map((e) => (
                           <button
-                            className="chip"
+                            className={"chip " + e.kind}
+                            style={eventStyle(e, state.calendars)}
                             key={e.id}
                             onClick={(ev) => {
                               ev.stopPropagation();
@@ -699,6 +734,7 @@ function App({ initial }: { initial: State }) {
       )}
       {draft && (
         <Editor
+          calendars={state.calendars}
           key={draft.id}
           draft={draft}
           original={state.book[draft.id]}
