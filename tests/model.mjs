@@ -123,3 +123,37 @@ test("Календари: миграция, пустой календарь, р�
     5,
   );
 });
+import { finishAt, span, occurs } from "../src/intervals.ts";
+test("Несколько дней: последний день включён для всего дня, полночь исключена для времени", () => {
+  const e = { ...create("event", "2026-12-30"), duration: 4320 };
+  assert.deepEqual(finishAt(e), { date: "2027-01-01", time: "" });
+  assert.equal(span(e, "2027-01-01", ""), 4320);
+  assert.ok(occurs(e, "2027-01-01"));
+  assert.ok(!occurs(e, "2027-01-02"));
+  const t = { ...e, time: "21:00", duration: 1620 };
+  assert.equal(span(t, "2027-01-01", "00:00"), 1620);
+  assert.equal(layout([t], "2026-12-31", "2026-12-30")[0].to, 1440);
+  assert.ok(!occurs(t, "2027-01-01"));
+  assert.equal(
+    layout([{ ...t, duration: 1680 }], "2027-01-01", "2026-12-31")[0].to,
+    60,
+  );
+  assert.ok(span(t, t.date, "20:00") < 0);
+});
+test("Поля события в копии и облаке, запрет опасных ссылок", () => {
+  const e = {
+    ...create("event", "2026-12-30"),
+    duration: 4320,
+    place: "Офис",
+    link: "https://example.org/",
+    busy: false,
+    eventColor: 4,
+    format: "markdown",
+  };
+  const v = { ...migrate(null, null), book: { [e.id]: e } };
+  assert.deepEqual(restore(migrate(null, null), backup(v)).book, v.book);
+  assert.deepEqual(readSnapshot(snapshot(v)).book, v.book);
+  assert.throws(() =>
+    schema.parse({ [e.id]: { ...e, link: "javascript:alert(1)" } }),
+  );
+});

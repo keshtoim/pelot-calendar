@@ -1,6 +1,11 @@
 export type Entry = {
   id: string;
   calendarId?: string;
+  place?: string;
+  link?: string;
+  busy?: boolean;
+  eventColor?: number;
+  format?: "markdown";
   kind: "event" | "task" | "note";
   title: string;
   text: string;
