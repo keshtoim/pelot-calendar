@@ -24,6 +24,10 @@ export function EventDates({
         1,
         Math.ceil((draft.duration + minutes(draft.time)) / 1440),
       );
+      if (days > 366) {
+        setInvalid(finishAt(draft));
+        return;
+      }
       previous.current = { time: draft.time, duration: draft.duration, days };
       edit({
         ...draft,

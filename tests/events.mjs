@@ -26,6 +26,10 @@ try {
     await p.getByPlaceholder("Название").fill("Планирование");
     await field("Весь день").uncheck();
     await field("Начало").fill("10:00");
+    await field("Длительность").fill("527040");
+    await field("Весь день").click();
+    assert.ok(await at(".editor .primary").isDisabled());
+    await field("Длительность").fill("60");
     await field("Окончание").fill("09:00");
     assert.ok(await at(".editor .primary").isDisabled());
     await field("Дата окончания").fill("2026-12-23");
