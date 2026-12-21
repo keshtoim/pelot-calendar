@@ -34,7 +34,7 @@ import { load, save, type State } from "./store";
 import "./style.css";
 const day = (d: Date) => format(d, "yyyy-MM-dd");
 const label = (d: Date, pattern: string) => format(d, pattern, { locale: ru });
-const names = { event: "Событие", task: "Задача", note: "Заметка" };
+import { Editor } from "./Editor";
 function App({ initial }: { initial: State }) {
   const [state, setState] = useState(initial),
     [date, select] = useState(new Date()),
@@ -48,6 +48,10 @@ function App({ initial }: { initial: State }) {
     ["task", "Задачи", ListChecks],
     ["note", "Заметки", StickyNote],
   ] as const;
+  const [anchor, position] = useState<{ x: number; y: number }>();
+  useEffect(() => {
+    if (!draft) position(undefined);
+  }, [draft]);
   const [sync, openSync] = useState(false);
   const [now, tick] = useState(new Date());
   useEffect(() => {
@@ -67,7 +71,9 @@ function App({ initial }: { initial: State }) {
   const dates =
     mode === "День"
       ? [date]
-      : Array.from({ length: 7 }, (_, i) => addDays(begin(date), i));
+      : mode === "3 дня" || mode === "4 дня"
+        ? Array.from({ length: parseInt(mode) }, (_, i) => addDays(date, i))
+        : Array.from({ length: 7 }, (_, i) => addDays(begin(date), i));
   const move = (n: number) =>
     select(
       mode === "Месяц" ? addMonths(date, n) : addDays(date, n * dates.length),
@@ -261,7 +267,7 @@ function App({ initial }: { initial: State }) {
                 value={mode}
                 onChange={(e) => modeSet(e.target.value)}
               >
-                {["День", "Неделя", "Месяц"].map((x) => (
+                {["День", "3 дня", "4 дня", "Неделя", "Месяц"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>
@@ -431,7 +437,10 @@ function App({ initial }: { initial: State }) {
               entries={shown}
               now={now}
               twelve={twelve}
-              edit={edit}
+              edit={(e, point) => {
+                position(point);
+                edit(e);
+              }}
               select={(d) => {
                 select(d);
                 modeSet("День");
@@ -579,107 +588,17 @@ function App({ initial }: { initial: State }) {
         />
       )}
       {draft && (
-        <div className="veil">
-          <form
-            onKeyDown={(e) => {
-              if (e.key === "Escape") edit(undefined);
-            }}
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              if (draft.title.trim())
-                void change({ ...draft, title: draft.title.trim() });
-            }}
-          >
-            <div className="bar">
-              <h2>{names[draft.kind]}</h2>
-              <button
-                type="button"
-                title="Закрыть"
-                onClick={() => edit(undefined)}
-              >
-                <X />
-              </button>
-            </div>
-            <input
-              required
-              autoFocus
-              placeholder="Название"
-              value={draft.title}
-              onChange={(e) => edit({ ...draft, title: e.target.value })}
-            />
-            <div className="bar">
-              <input
-                type="date"
-                required={draft.kind === "event"}
-                value={draft.date}
-                onChange={(e) => edit({ ...draft, date: e.target.value })}
-              />
-              <input
-                type="time"
-                value={draft.time}
-                onChange={(e) => edit({ ...draft, time: e.target.value })}
-              />
-            </div>
-            {draft.kind !== "event" && (
-              <input
-                list={draft.kind === "task" ? "lists" : undefined}
-                placeholder={draft.kind === "note" ? "Ярлык" : "Список"}
-                value={draft.group}
-                onChange={(e) => edit({ ...draft, group: e.target.value })}
-              />
-            )}
-            <datalist id="lists">
-              {lists.groups.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </datalist>
-            <textarea
-              placeholder="Описание"
-              rows={5}
-              value={draft.text}
-              onChange={(e) => edit({ ...draft, text: e.target.value })}
-            />
-            {draft.kind !== "event" && (
-              <div className="bar">
-                <select
-                  aria-label="Цвет"
-                  value={draft.color}
-                  onChange={(e) =>
-                    edit({ ...draft, color: Number(e.target.value) })
-                  }
-                >
-                  {["Без цвета", "Мята", "Персик", "Лаванда"].map((s, i) => (
-                    <option key={s} value={i}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => edit({ ...draft, archived: !draft.archived })}
-                >
-                  {draft.archived ? "Вернуть" : "В архив"}
-                </button>
-              </div>
-            )}
-            <footer>
-              {state.book[draft.id] && (
-                <button
-                  title="Удалить"
-                  type="button"
-                  onClick={() => {
-                    void change({ ...state.book[draft.id], deleted: true });
-                  }}
-                >
-                  <Trash2 />
-                </button>
-              )}
-              <button className="primary" disabled={!draft.title.trim()}>
-                Сохранить
-              </button>
-            </footer>
-          </form>
-        </div>
+        <Editor
+          key={draft.id}
+          draft={draft}
+          original={state.book[draft.id]}
+          groups={lists.groups}
+          edit={edit}
+          change={change}
+          calendar={calendar}
+          twelve={twelve}
+          anchor={anchor}
+        />
       )}
     </>
   );

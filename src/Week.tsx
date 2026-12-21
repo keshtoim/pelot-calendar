@@ -5,7 +5,7 @@ import { create, type Entry } from "./model";
 const day = (d: Date) => format(d, "yyyy-MM-dd");
 const minutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
 const start = (e: Entry) => minutes(parseISO(e.date + "T" + e.time));
-const duration = (e: Entry) => (e.kind === "event" ? 60 : 30);
+const duration = (e: Entry) => e.duration;
 export function Week({
   dates,
   now,
@@ -17,7 +17,7 @@ export function Week({
   dates: Date[];
   now: Date;
   entries: Entry[];
-  edit: (e: Entry) => void;
+  edit: (e: Entry, point?: { x: number; y: number }) => void;
   select: (d: Date) => void;
   twelve: boolean;
 }) {
@@ -34,7 +34,7 @@ export function Week({
         key={e.id}
         title={e.title}
         className={"chip " + e.kind + (e.done ? " done" : "")}
-        onClick={() => edit(e)}
+        onClick={(ev) => edit(e, { x: ev.clientX, y: ev.clientY })}
       >
         {e.kind === "task" && (e.done ? "✓ " : "○ ")}
         {e.title}
@@ -125,13 +125,13 @@ export function Week({
                       width: `calc(${100 / overlap.length}% - 4px)`,
                       left: `${(100 * overlap.indexOf(e)) / overlap.length}%`,
                     }}
-                    onClick={() => edit(e)}
+                    onClick={(ev) => edit(e, { x: ev.clientX, y: ev.clientY })}
                   >
                     {e.kind === "event" ? (
                       <>
                         {e.title}
                         <br />
-                        {clock(date)}–{clock(addMinutes(date, 60))}
+                        {clock(date)}–{clock(addMinutes(date, e.duration))}
                       </>
                     ) : (
                       <>

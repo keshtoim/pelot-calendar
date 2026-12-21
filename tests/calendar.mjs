@@ -31,6 +31,16 @@ try {
     await at("form input[type=time]").fill("17:00");
     await page.getByText("Сохранить").click();
     await at(".slot.event").waitFor();
+    await at(".slot.event").click();
+    await at("[aria-label=Просмотр]").waitFor();
+    await click("Редактировать");
+    await page.getByLabel("Длительность", { exact: true }).fill("90");
+    await shot("editor");
+    await page.getByText("Сохранить").click();
+    await at("form").waitFor({ state: "hidden" });
+    assert.match(await at(".slot.event").innerText(), /18:30/);
+    await page.getByText("Отменить").click();
+    await at(".slot.event").filter({ hasText: "18:00" }).waitFor();
     await click("Задачи");
     await at("header .primary").click();
     await at("form input[placeholder=Название]").fill("Забрать заказ");
