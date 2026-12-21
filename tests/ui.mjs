@@ -32,6 +32,9 @@ try {
     await click("Задачи");
     await add("Звонок");
     await page.locator(".tasks input").check();
+    await click("Отменить");
+    await page.locator(".tasks input:not(:checked)").waitFor();
+    await page.locator(".tasks input").check();
     await click("Заметки");
     await add("Набросок");
     await page.locator(".notes strong").waitFor();

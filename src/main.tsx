@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from "react";
 import { Backup } from "./Backup";
 import { useTasks } from "./Tasks";
 import { useState, useEffect } from "react";
@@ -77,19 +78,41 @@ function App({ initial }: { initial: State }) {
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const shown = entries.filter((e) => !hidden.includes(e.kind));
   const selected = shown.filter((e) => e.date === day(date));
+  const [notice, notify] = useState<{ message: string; undo?: Entry }>();
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => notify(undefined), 4000);
+    return () => clearTimeout(id);
+  }, [notice]);
   async function apply(next: State) {
     await save(next);
     setState(next);
   }
-  async function change(e: Entry) {
+  async function change(e: Entry, undo = false) {
     const next = { ...state, book: { ...state.book, [e.id]: e } };
     try {
       setState(next);
       await save(next);
+      const previous = state.book[e.id];
+      notify(undefined);
+      if (previous && !undo) {
+        const message = e.deleted
+          ? "Запись удалена"
+          : e.archived && !previous.archived
+            ? "Запись в архиве"
+            : e.done && !previous.done
+              ? "Задача выполнена"
+              : previous.date !== e.date ||
+                  previous.time !== e.time ||
+                  previous.duration !== e.duration
+                ? "Время изменено"
+                : "";
+        if (message) notify({ message, undo: previous });
+      }
       edit(undefined);
     } catch {
       setState(state);
-      alert("Не удалось сохранить. Проверьте свободное место.");
+      notify({ message: "Не удалось сохранить. Проверьте свободное место." });
     }
   }
   const results = entries.filter((e) =>
@@ -149,7 +172,9 @@ function App({ initial }: { initial: State }) {
     Object.values(state.book),
     state.lists,
     (lists) =>
-      void apply({ ...state, lists }).catch(() => alert("Ошибка записи")),
+      void apply({ ...state, lists }).catch(() =>
+        notify({ message: "Ошибка записи" }),
+      ),
     archive,
     toggle,
     edit,
@@ -533,13 +558,23 @@ function App({ initial }: { initial: State }) {
           </form>
         </div>
       )}
+      {notice && (
+        <div role="status" className="snack">
+          {notice.message}
+          {notice.undo && (
+            <button onClick={() => notice.undo && change(notice.undo, true)}>
+              Отменить
+            </button>
+          )}
+        </div>
+      )}
       {sync && (
         <Sync
           state={state}
           close={(next) => {
             setState(next);
             openSync(false);
-            if (next !== state) alert("Синхронизация завершена");
+            if (next !== state) notify({ message: "Синхронизация завершена" });
           }}
         />
       )}
@@ -633,8 +668,7 @@ function App({ initial }: { initial: State }) {
                   title="Удалить"
                   type="button"
                   onClick={() => {
-                    if (confirm("Удалить запись?"))
-                      void change({ ...draft, deleted: true });
+                    void change({ ...state.book[draft.id], deleted: true });
                   }}
                 >
                   <Trash2 />
@@ -650,9 +684,31 @@ function App({ initial }: { initial: State }) {
     </>
   );
 }
+class Boundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <main role="alert">
+        <p>Не удалось отобразить календарь. Данные не удалены.</p>
+        <button onClick={() => location.reload()}>Перезагрузить</button>
+      </main>
+    ) : (
+      this.props.children
+    );
+  }
+}
 const root = createRoot(document.getElementById("root")!);
 load()
-  .then((initial) => root.render(<App initial={initial} />))
+  .then((initial) =>
+    root.render(
+      <Boundary>
+        <App initial={initial} />
+      </Boundary>,
+    ),
+  )
   .catch(() => root.render("Не удалось открыть локальную базу"));
 if (
   import.meta.env.PROD &&

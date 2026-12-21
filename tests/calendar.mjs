@@ -52,8 +52,9 @@ try {
       assert.equal(await at(".taskRow").count(), 1);
       await page.getByText("Все задачи").click();
       assert.equal(await at(".taskRow").count(), 2);
-      page.once("dialog", (d) => d.accept("Дом"));
       await page.getByText("Создать список").click();
+      await at("dialog input").fill("Дом");
+      await at("dialog .primary").click();
       await at(".list h2").getByText("Дом").waitFor();
       await at(".taskMenu label input").last().uncheck();
       assert.equal(await at(".list").count(), 1);

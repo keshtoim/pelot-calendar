@@ -1,3 +1,4 @@
+import { requestDecision } from "./dialog";
 import { createClient } from "@supabase/supabase-js";
 import { useState } from "react";
 import { schema } from "./data";
@@ -52,9 +53,10 @@ export function Sync({
         throw Error("Локальные данные связаны с другой учётной записью");
       if (
         !state.owner &&
-        !confirm(
+        !(await requestDecision(
           `Объединить все записи на этом устройстве с ${value("email")} в ${url}?`,
-        )
+          "Объединить",
+        ))
       )
         return;
       const table = client.from("pelot_books");

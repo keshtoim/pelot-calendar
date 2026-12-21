@@ -1,3 +1,4 @@
+import { requestDecision } from "./dialog";
 import { useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { ru } from "date-fns/locale";
@@ -30,8 +31,12 @@ export function useTasks(
   const tasks = all.filter((t) => t.kind === "task" && !t.deleted);
   const groups = [...new Set([defaultList, ...extra, ...tasks.map(list)])];
   const active = tasks.filter((t) => !t.archived);
-  function addList() {
-    const name = prompt("Название списка")?.trim();
+  async function addList() {
+    const name = await requestDecision(
+      "Название списка",
+      "Создать список",
+      true,
+    );
     if (!name) return;
     if (!groups.includes(name)) {
       setExtra([...extra, name]);

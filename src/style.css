@@ -874,3 +874,40 @@ form label select {
     height: 26px;
   }
 }
+dialog {
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 24px;
+  max-width: 94vw;
+}
+dialog::backdrop {
+  background: #10111466;
+}
+dialog form {
+  width: min(400px, 94vw);
+}
+.snack {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  position: fixed;
+  bottom: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  padding: 10px 18px;
+  z-index: 10;
+  width: max-content;
+  max-width: 94vw;
+}
+.snack button {
+  color: inherit;
+  text-decoration: underline;
+}
+.snack button:hover {
+  background: #8884;
+}
