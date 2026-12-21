@@ -1,10 +1,11 @@
+import { type Calendar, reassign } from "./calendars";
 import { requestDecision } from "./dialog";
 import { createClient } from "@supabase/supabase-js";
 import { useState } from "react";
-import { schema, cloudBook } from "./data";
+import { snapshot, readSnapshot } from "./data";
 import { merge, type Entry } from "./model";
 import { save, type State } from "./store";
-function describe(e: Entry) {
+function describe(e: Entry | Calendar) {
   return e.deleted ? "Удалено" : JSON.stringify(e, null, 2);
 }
 export function Sync({
@@ -17,9 +18,9 @@ export function Sync({
   const [busy, setBusy] = useState(false),
     [message, tell] = useState("");
   const [choice, ask] = useState<{
-    left: Entry;
-    right: Entry;
-    resolve: (e: Entry | null) => void;
+    left: Entry | Calendar;
+    right: Entry | Calendar;
+    resolve: (e: Entry | Calendar | null) => void;
   }>();
   async function sync(data: FormData) {
     setBusy(true);
@@ -65,29 +66,46 @@ export function Sync({
         .eq("owner", owner)
         .maybeSingle();
       if (error) throw error;
-      const cloud = schema.parse(row?.book ?? {}),
-        book = { ...state.book };
-      for (const [id, remote] of Object.entries(cloud)) {
-        if (!book[id]) {
-          book[id] = remote;
-          continue;
+      const cloud = readSnapshot(row?.book ?? {});
+      async function combine<T extends Entry | Calendar>(
+        local: Record<string, T>,
+        remote: Record<string, T>,
+        base: Record<string, T>,
+      ) {
+        const result = { ...local };
+        for (const [id, item] of Object.entries(remote)) {
+          if (!local[id]) {
+            result[id] = item;
+            continue;
+          }
+          const { left, right, conflict } = merge(base[id], local[id], item);
+          const picked = conflict
+            ? await new Promise<T | null>((resolve) =>
+                ask({
+                  left,
+                  right,
+                  resolve: (e) =>
+                    resolve(e === left ? left : e === right ? right : null),
+                }),
+              )
+            : left;
+          if (!picked) throw Error("Отменено");
+          result[id] = picked;
         }
-        const { left, right, conflict } = merge(
-          state.base[id],
-          book[id],
-          remote,
-        );
-        const picked = conflict
-          ? await new Promise<Entry | null>((resolve) =>
-              ask({ left, right, resolve }),
-            )
-          : left;
-        if (!picked) throw Error("Отменено");
-        book[id] = picked;
+        return result;
       }
+      const calendars = await combine(
+        state.calendars,
+        cloud.calendars,
+        state.calendarBase,
+      );
+      const book = reassign(
+        await combine(state.book, cloud.book, state.base),
+        calendars,
+      );
       const payload = {
         owner,
-        book: cloudBook(book),
+        book: snapshot({ book, calendars }),
         revision: crypto.randomUUID(),
       };
       const write = row
@@ -99,7 +117,14 @@ export function Sync({
         throw Error(
           "Данные изменились на другом устройстве. Повторите синхронизацию.",
         );
-      const next = { ...state, book, base: book, owner: account };
+      const next = {
+        ...state,
+        calendars,
+        calendarBase: calendars,
+        book,
+        base: book,
+        owner: account,
+      };
       await save(next);
       localStorage.setItem("pelot-url", url);
       localStorage.setItem("pelot-key", key);

@@ -1,7 +1,9 @@
+import { initial, registry, reassign, personal } from "./calendars.ts";
 import { z } from "zod";
 const entry = z
   .strictObject({
     id: z.uuid(),
+    calendarId: z.uuid().optional(),
     kind: z.enum(["event", "task", "note"]),
     title: z.string(),
     text: z.string(),
@@ -24,31 +26,75 @@ export const schema = z
   .refine((book) => Object.entries(book).every(([id, e]) => id === e.id));
 const fields = { book: schema, base: schema, owner: z.string().optional() };
 const lists = z.array(z.string());
-const state = z.strictObject({ ...fields, version: z.literal(2), lists });
+const defaults = () => ({ [personal]: { ...initial } });
+const old = z.strictObject({ ...fields, version: z.literal(2), lists });
+const state = z.strictObject({
+  ...fields,
+  version: z.literal(3),
+  lists,
+  calendars: registry,
+  calendarBase: registry,
+});
 export type State = z.infer<typeof state>;
-export function migrate(raw: unknown, legacy: string | null) {
-  if (raw && typeof raw === "object" && "version" in raw)
-    return state.parse(raw);
-  const data = z.strictObject(fields).parse(raw ?? { book: {}, base: {} });
-  return state.parse({
-    ...data,
-    version: 2,
-    lists: JSON.parse(legacy ?? "[]"),
-  });
+export function migrate(raw: unknown, legacy: string | null): State {
+  if (raw && typeof raw === "object" && "version" in raw) {
+    if (raw.version !== 2) return state.parse(raw);
+    return {
+      ...old.parse(raw),
+      version: 3,
+      calendars: defaults(),
+      calendarBase: defaults(),
+    };
+  }
+  return {
+    ...z.strictObject(fields).parse(raw ?? { book: {}, base: {} }),
+    version: 3,
+    lists: lists.parse(JSON.parse(legacy ?? "[]")),
+    calendars: defaults(),
+    calendarBase: defaults(),
+  };
 }
+const format = z.literal("pelot-calendar");
 const copy = z.strictObject({
-  format: z.literal("pelot-calendar"),
+  format,
+  version: z.literal(3),
+  book: schema,
+  lists,
+  calendars: registry,
+});
+const previous = z.strictObject({
+  format,
   version: z.literal(2),
   book: schema,
   lists,
 });
-export function backup({ book, lists }: State) {
+export function backup({ book, lists, calendars }: State) {
   return JSON.stringify(
-    copy.parse({ format: "pelot-calendar", version: 2, book, lists }),
+    copy.parse({
+      format: "pelot-calendar",
+      version: 3,
+      book,
+      lists,
+      calendars,
+    }),
   );
 }
 export function restore(current: State, text: string) {
-  const saved = copy.parse(JSON.parse(text));
+  const saved = z.union([copy, previous]).parse(JSON.parse(text));
+  const calendars = { ...current.calendars };
+  if (saved.version === 3)
+    for (const c of Object.values(saved.calendars)) {
+      if (
+        !c.deleted &&
+        (!calendars[c.id] ||
+          calendars[c.id].deleted ||
+          (c.id === personal &&
+            !Object.keys(current.book).length &&
+            calendars.personal.title === initial.title &&
+            calendars.personal.color === 0))
+      )
+        calendars[c.id] = c;
+    }
   const book = { ...current.book };
   for (const item of Object.values(saved.book)) {
     if (item.deleted) continue;
@@ -65,7 +111,8 @@ export function restore(current: State, text: string) {
   }
   return {
     ...current,
-    book,
+    calendars,
+    book: reassign(book, calendars),
     lists: [...new Set([...current.lists, ...saved.lists])],
   };
 }
@@ -77,4 +124,26 @@ export function cloudBook(book: State["book"]) {
       return [id, duration === (e.kind === "event" ? 60 : 30) ? legacy : e];
     }),
   );
+}
+export function snapshot({
+  book,
+  calendars,
+}: Pick<State, "book" | "calendars">) {
+  const entries = cloudBook(book);
+  return Object.keys(calendars).length === 1 &&
+    calendars.personal.title === initial.title &&
+    calendars.personal.color === 0
+    ? entries
+    : { version: 3, calendars, book: entries };
+}
+export function readSnapshot(value: unknown) {
+  if (value && typeof value === "object" && "version" in value)
+    return z
+      .strictObject({
+        version: z.literal(3),
+        book: schema,
+        calendars: registry,
+      })
+      .parse(value);
+  return { book: schema.parse(value), calendars: defaults() };
 }

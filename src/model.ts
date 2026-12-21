@@ -1,5 +1,6 @@
 export type Entry = {
   id: string;
+  calendarId?: string;
   kind: "event" | "task" | "note";
   title: string;
   text: string;
@@ -29,8 +30,12 @@ export const create = (kind: Entry["kind"], date = ""): Entry => ({
   archived: false,
   deleted: false,
 });
-export function merge(base: Entry | undefined, local: Entry, cloud: Entry) {
-  const keys = Object.keys(local) as (keyof Entry)[];
+export function merge<T extends { deleted: boolean }>(
+  base: T | undefined,
+  local: T,
+  cloud: T,
+) {
+  const keys = Object.keys({ ...local, ...cloud, ...base }) as (keyof T)[];
   const left = { ...local },
     right = { ...cloud };
   const deletion = local.deleted !== cloud.deleted;

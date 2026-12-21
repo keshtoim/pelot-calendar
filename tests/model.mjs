@@ -29,7 +29,7 @@ test("Миграция старых записей и базы сравнени�
   assert.deepEqual(next.book, next.base);
   assert.deepEqual(migrate(next, null), next);
   assert.deepEqual(next.lists, ["Дом"]);
-  assert.throws(() => migrate({ ...next, version: 3 }, null));
+  assert.throws(() => migrate({ ...next, version: 4 }, null));
 });
 test("Копия без аккаунта; конфликт не затирает запись", () => {
   const original = migrate(
@@ -77,4 +77,49 @@ test("Облачный снимок: старый формат для обычн
   assert.ok(!("duration" in payload[e.id]));
   assert.deepEqual(schema.parse(payload), book);
   assert.throws(() => schema.parse({ [e.id]: { ...e, duration: -1 } }));
+});
+import { snapshot, readSnapshot } from "../src/data.ts";
+import { updateCalendar, calendarOf } from "../src/calendars.ts";
+test("Календари: миграция, пустой календарь, резервная копия, перенос при удалении", () => {
+  const e = create("event", "2026-12-21"),
+    book = { [e.id]: e };
+  const v2 = { version: 2, book, base: book, lists: [] };
+  const state = migrate(v2, null);
+  assert.equal(calendarOf(e, state.calendars).title, "Личный");
+  assert.deepEqual(
+    restore(
+      migrate(null, null),
+      JSON.stringify({ ...v2, format: "pelot-calendar", base: undefined }),
+    ).book,
+    book,
+  );
+  const c = {
+    id: crypto.randomUUID(),
+    title: "Работа",
+    color: 2,
+    deleted: false,
+  };
+  const added = { ...state, ...updateCalendar(book, state.calendars, c) };
+  assert.deepEqual(readSnapshot(snapshot(added)).calendars, added.calendars);
+  assert.deepEqual(
+    restore(migrate(null, null), backup(added)).calendars,
+    added.calendars,
+  );
+  const moved = { ...e, calendarId: c.id };
+  assert.deepEqual(merge(e, e, moved).left, moved);
+  const removed = updateCalendar({ [e.id]: moved }, added.calendars, {
+    ...c,
+    deleted: true,
+  });
+  assert.deepEqual(removed.book, book);
+  assert.throws(() =>
+    updateCalendar(book, state.calendars, {
+      ...state.calendars.personal,
+      deleted: true,
+    }),
+  );
+  assert.equal(
+    merge(c, { ...c, title: "Офис" }, { ...c, color: 5 }).left.color,
+    5,
+  );
 });
