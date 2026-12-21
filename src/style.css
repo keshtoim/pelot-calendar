@@ -1290,3 +1290,117 @@ body:has(.veil) .snack:has(button) {
     outline: 1px solid #fff6;
   }
 }
+.editor form {
+  max-height: calc(100dvh - 20px);
+  align-content: start;
+}
+.editor form[style] {
+  max-height: min(96dvh, 690px);
+}
+.editor .eventDates,
+.eventOptions {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.eventDates > div {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) minmax(96px, 31%);
+  align-items: center;
+  gap: 6px;
+}
+.editor .eventDates input[type="checkbox"] {
+  width: 18px;
+  margin: 0;
+}
+.editor .eventOptions label input {
+  width: 100%;
+}
+.eventOptions select {
+  max-width: 64%;
+  margin-left: auto;
+}
+.eventOptions .bar {
+  gap: 0;
+}
+.editor .rich {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.editor a {
+  color: var(--accent);
+}
+.editor.expanded {
+  background: var(--paper);
+  padding: 0;
+}
+.editor.expanded form {
+  width: min(850px, 100%);
+  max-height: 100dvh;
+  box-shadow: none;
+  border-radius: 0;
+}
+.editor.expanded footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding-block: 8px;
+}
+.editor [role="alert"] {
+  color: #c64e42;
+}
+.editor form footer {
+  flex-wrap: wrap;
+}
+.editor form footer button {
+  font-size: 14px;
+}
+.editor form footer .primary {
+  margin-left: auto;
+}
+@media (max-width: 500px) {
+  .editor form {
+    padding: 15px;
+    gap: 10px;
+  }
+  .eventDates > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .eventDates > div span {
+    grid-column: 1/-1;
+    color: var(--dim);
+    font-size: 12px;
+  }
+  .editor form footer {
+    gap: 2px;
+  }
+  .editor form footer button {
+    padding: 9px;
+  }
+  .editor.expanded form {
+    height: 100dvh;
+  }
+  .editor form input,
+  .editor form textarea {
+    font-size: 16px;
+  }
+}
+.editor.expanded footer {
+  position: static;
+}
+.editor.expanded form {
+  align-content: start;
+}
+.editor form {
+  scroll-padding-block: 15px;
+}
+.editor.expanded form .bar:first-child {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  background: var(--paper);
+  padding: 6px 0;
+}
+.editor form label.calendarName {
+  min-width: 0;
+}

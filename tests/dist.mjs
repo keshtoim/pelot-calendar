@@ -6,7 +6,7 @@ const server = await preview({
 });
 try {
   const { port } = server.httpServer.address();
-  for (const test of ["ui", "calendar", "layers"]) {
+  for (const test of ["ui", "calendar", "layers", "events"]) {
     const child = spawn(process.execPath, [`tests/${test}.mjs`], {
       stdio: "inherit",
       env: { ...process.env, OFFLINE: "1", URL: `http://127.0.0.1:${port}/` },

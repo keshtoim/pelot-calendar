@@ -1,3 +1,6 @@
+import { EventDates, EventOptions, Description, type End } from "./EventFields";
+import { finishAt } from "./intervals";
+import { z } from "zod";
 import { calendarOf, personal, type Registry } from "./calendars";
 import { eventStyle } from "./calendarStyles";
 import { useState } from "react";
@@ -28,9 +31,18 @@ export function Editor({
   anchor?: { x: number; y: number };
 }) {
   const [details, view] = useState(!!original && draft.kind === "event");
+  const [full, expand] = useState(false),
+    [invalid, setInvalid] = useState<End>();
+  const event = draft.kind === "event",
+    extended = event && full;
+  const linkError =
+    event &&
+    !!draft.link &&
+    !z.url({ protocol: /^https?$/ }).safeParse(draft.link).success;
+  const final = finishAt(draft);
   const dirty = original
     ? JSON.stringify(original) !== JSON.stringify(draft)
-    : !!(draft.title || draft.text);
+    : !!(draft.title || draft.text || draft.place || draft.link || full);
   const date = parseISO(draft.date + "T" + (draft.time || "00:00"));
   const pattern = twelve ? "h:mm a" : "HH:mm";
   const end =
@@ -45,7 +57,7 @@ export function Editor({
         ),
         top: Math.max(
           8,
-          Math.min(anchor.y - 70, innerHeight - (details ? 290 : 510)),
+          Math.min(anchor.y - 70, innerHeight - (details ? 400 : 690)),
         ),
       }
     : undefined;
@@ -93,15 +105,30 @@ export function Editor({
           <div className="bar">
             <Clock />
             {format(date, "EEEE, d MMMM", { locale: ru })} ·{" "}
-            {draft.time ? format(date, pattern) + " – " + end : "Весь день"}
+            {draft.time ? format(date, pattern) : "Весь день"}
+            {final.date !== draft.date
+              ? " – " +
+                format(parseISO(final.date), "d MMMM yyyy", { locale: ru })
+              : draft.time
+                ? " – "
+                : ""}
+            {draft.time &&
+              " " + format(parseISO(final.date + "T" + final.time), pattern)}
           </div>
-          {draft.text && <p>{draft.text}</p>}
+          {draft.place && <div>{draft.place}</div>}
+          {draft.link && !linkError && (
+            <a href={draft.link} target="_blank" rel="noopener noreferrer">
+              {draft.link}
+            </a>
+          )}
+          <small>{draft.busy === false ? "Свободен" : "Занят"}</small>
+          {draft.text && <Description entry={draft} />}
         </form>
       </div>
     );
   return (
     <div
-      className="veil editor"
+      className={"veil editor" + (extended ? " expanded" : "")}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !dirty) edit(undefined);
       }}
@@ -109,12 +136,13 @@ export function Editor({
       <form
         role="dialog"
         aria-label={names[draft.kind]}
-        style={position}
+        style={extended ? undefined : position}
         onKeyDown={(e) => {
-          if (e.key === "Escape") edit(undefined);
+          if (e.key === "Escape") extended ? expand(false) : edit(undefined);
         }}
         onSubmit={(ev) => {
           ev.preventDefault();
+          if (event && (invalid || linkError)) return;
           if (draft.title.trim() || draft.kind === "event")
             void change({
               ...draft,
@@ -124,17 +152,24 @@ export function Editor({
       >
         <div className="bar">
           <h2>{names[draft.kind]}</h2>
-          {!original && calendar && draft.kind !== "note" && (
+          {!extended && !original && calendar && draft.kind !== "note" && (
             <button
               type="button"
               className="switchKind"
-              onClick={() =>
+              onClick={() => {
+                setInvalid(undefined);
                 edit({
                   ...draft,
                   kind: draft.kind === "task" ? "event" : "task",
+                  duration: !draft.time ? 60 : Math.min(1440, draft.duration),
                   calendarId: undefined,
-                })
-              }
+                  eventColor: undefined,
+                  place: undefined,
+                  link: undefined,
+                  busy: undefined,
+                  format: undefined,
+                });
+              }}
             >
               {draft.kind === "task" ? "Мероприятие" : "Задача"}
             </button>
@@ -151,23 +186,32 @@ export function Editor({
           value={draft.title}
           onChange={(e) => edit({ ...draft, title: e.target.value })}
         />
-        <div className="bar">
-          <Clock />
-          <input
-            aria-label="Дата"
-            type="date"
-            required={draft.kind === "event"}
-            value={draft.date}
-            onChange={(e) => edit({ ...draft, date: e.target.value })}
+        {event ? (
+          <EventDates
+            draft={draft}
+            edit={edit}
+            invalid={invalid}
+            setInvalid={setInvalid}
           />
-          <input
-            aria-label="Начало"
-            type="time"
-            value={draft.time}
-            onChange={(e) => edit({ ...draft, time: e.target.value })}
-          />
-        </div>
-        {draft.kind !== "note" && draft.time && (
+        ) : (
+          <div className="bar">
+            <Clock />
+            <input
+              aria-label="Дата"
+              type="date"
+              required={false}
+              value={draft.date}
+              onChange={(e) => edit({ ...draft, date: e.target.value })}
+            />
+            <input
+              aria-label="Начало"
+              type="time"
+              value={draft.time}
+              onChange={(e) => edit({ ...draft, time: e.target.value })}
+            />
+          </div>
+        )}
+        {draft.kind === "task" && draft.time && (
           <label>
             Длительность, мин
             <input
@@ -221,12 +265,19 @@ export function Editor({
             </select>
           </label>
         )}
-        <textarea
-          placeholder="Описание"
-          rows={3}
-          value={draft.text}
-          onChange={(e) => edit({ ...draft, text: e.target.value })}
-        />
+        {extended ? (
+          <EventOptions entry={draft} edit={edit} />
+        ) : (
+          <textarea
+            placeholder="Описание"
+            rows={3}
+            value={draft.text}
+            onChange={(e) => edit({ ...draft, text: e.target.value })}
+          />
+        )}
+        {linkError && (
+          <small role="alert">Введите ссылку с https:// или http://</small>
+        )}
         {draft.kind !== "event" && (
           <div className="bar">
             <select
@@ -251,6 +302,11 @@ export function Editor({
           </div>
         )}
         <footer>
+          {event && (
+            <button type="button" onClick={() => expand(!full)}>
+              {extended ? "Свернуть" : "Другие параметры"}
+            </button>
+          )}
           {original && (
             <button
               title="Удалить"
@@ -264,7 +320,7 @@ export function Editor({
           )}
           <button
             className="primary"
-            disabled={!draft.title.trim() && draft.kind !== "event"}
+            disabled={event ? !!invalid || linkError : !draft.title.trim()}
           >
             Сохранить
           </button>

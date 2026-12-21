@@ -1,0 +1,73 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch({ channel: "msedge" });
+try {
+  for (const width of [1428, 360, 320]) {
+    const p = await b.newPage({
+      viewport: { width, height: 820 },
+      colorScheme: width === 360 ? "dark" : "light",
+    });
+    p.setDefaultTimeout(5000);
+    await p.clock.setFixedTime(new Date(2026, 11, 21, 12));
+    await p.goto(process.env.URL);
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await p.context().setOffline(true);
+    await p.reload();
+    const at = (s) => p.locator(s),
+      field = (name) => p.getByLabel(name, { exact: true }),
+      click = (t) => p.getByText(t, { exact: true }).first().click(),
+      shot = async (name) => {
+        if (process.env.SHOTS)
+          await p.screenshot({
+            path: `${process.env.SHOTS}/${name}${width}.png`,
+          });
+      };
+    await at("header .primary").click();
+    await p.getByPlaceholder("Название").fill("Планирование");
+    await field("Весь день").uncheck();
+    await field("Начало").fill("10:00");
+    await field("Окончание").fill("09:00");
+    assert.ok(await at(".editor .primary").isDisabled());
+    await field("Дата окончания").fill("2026-12-23");
+    await field("Весь день").check();
+    await field("Весь день").uncheck();
+    assert.equal(await field("Дата окончания").inputValue(), "2026-12-23");
+    await shot("quick");
+    await click("Другие параметры");
+    await field("Место").fill("Переговорная");
+    await field("Ссылка").fill("javascript:alert(1)");
+    assert.ok(await at(".editor .primary").isDisabled());
+    await field("Ссылка").fill("https://example.org/meeting");
+    await field("Занятость").selectOption("free");
+    await field("Цвет мероприятия").selectOption({ label: "Океан" });
+    await field("Описание").fill("Повестка");
+    await field("Описание").selectText();
+    await p.getByTitle("Жирный").click();
+    await at(".rich strong").waitFor();
+    await shot("full");
+    assert.ok(
+      await at(".editor form").evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1,
+      ),
+    );
+    await click("Сохранить");
+    await at(".editor").waitFor({ state: "hidden" });
+    await p.reload();
+    await at(".slot.event").first().click();
+    await at(".editor .rich strong").waitFor();
+    assert.equal(
+      await at(".editor a").getAttribute("href"),
+      "https://example.org/meeting",
+    );
+    await at(".editor").getByText("Свободен").waitFor();
+    await shot("detail");
+    await p.getByTitle("Редактировать").click();
+    assert.equal(await field("Дата окончания").inputValue(), "2026-12-23");
+    await field("Весь день").check();
+    await click("Сохранить");
+    await at(".editor").waitFor({ state: "hidden" });
+    console.log(width, "editor OK");
+  }
+} finally {
+  await b.close();
+}
