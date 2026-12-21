@@ -1,4 +1,6 @@
+import type { Rule } from "./repeat";
 export type Entry = {
+  repeat?: Rule;
   id: string;
   calendarId?: string;
   place?: string;
@@ -43,18 +45,21 @@ export function merge<T extends { deleted: boolean }>(
   const keys = Object.keys({ ...local, ...cloud, ...base }) as (keyof T)[];
   const left = { ...local },
     right = { ...cloud };
+  const same = (a: unknown, b: unknown) =>
+    a === b ||
+    (typeof a === "object" && JSON.stringify(a) === JSON.stringify(b));
   const deletion = local.deleted !== cloud.deleted;
   if (
     deletion &&
-    keys.some((k) => local[k] !== base?.[k]) &&
-    keys.some((k) => cloud[k] !== base?.[k])
+    keys.some((k) => !same(local[k], base?.[k])) &&
+    keys.some((k) => !same(cloud[k], base?.[k]))
   )
     return { left, right, conflict: true };
   let conflict = false;
   for (const k of keys) {
-    if (local[k] === cloud[k]) continue;
-    if (local[k] === base?.[k]) Object.assign(left, { [k]: cloud[k] });
-    else if (cloud[k] === base?.[k]) Object.assign(right, { [k]: local[k] });
+    if (same(local[k], cloud[k])) continue;
+    if (same(local[k], base?.[k])) Object.assign(left, { [k]: cloud[k] });
+    else if (same(cloud[k], base?.[k])) Object.assign(right, { [k]: local[k] });
     else conflict = true;
   }
   return { left, right, conflict };

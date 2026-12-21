@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/model.mjs tests/sql.mjs",
+    "test": "node --test tests/model.mjs tests/sql.mjs tests/repeat.mjs",
     "build": "tsc && vite build && node scripts/offline.mjs",
     "dev": "vite",
     "preview": "vite preview",

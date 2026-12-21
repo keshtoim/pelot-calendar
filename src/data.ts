@@ -1,8 +1,10 @@
+import { rule } from "./repeat.ts";
 import { initial, registry, reassign, personal } from "./calendars.ts";
 import { z } from "zod";
 const entry = z
   .strictObject({
     id: z.uuid(),
+    repeat: rule.optional(),
     place: z.string().optional(),
     link: z.url({ protocol: /^https?$/ }).optional(),
     busy: z.boolean().optional(),
