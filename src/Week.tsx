@@ -1,12 +1,13 @@
+import { useState, useEffect, type PointerEvent } from "react";
+import { layout, timeAt, minutes as at } from "./intervals";
 import { useRef, useLayoutEffect } from "react";
-import { format, addMinutes, parseISO } from "date-fns";
+import { format, addDays, addMinutes, parseISO } from "date-fns";
 import { ru } from "date-fns/locale";
 import { create, type Entry } from "./model";
 const day = (d: Date) => format(d, "yyyy-MM-dd");
 const minutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
-const start = (e: Entry) => minutes(parseISO(e.date + "T" + e.time));
-const duration = (e: Entry) => e.duration;
 export function Week({
+  change,
   dates,
   now,
   entries,
@@ -14,6 +15,7 @@ export function Week({
   select,
   twelve,
 }: {
+  change: (e: Entry) => Promise<void>;
   dates: Date[];
   now: Date;
   entries: Entry[];
@@ -28,6 +30,95 @@ export function Week({
     const el = scroll.current!;
     el.scrollTop = Math.max(0, current - el.clientHeight * 0.55);
   }, []);
+  const [preview, draw] = useState<Entry>();
+  const drag = useRef<{
+    x: number;
+    y: number;
+    offset: number;
+    type: "create" | "move" | "resize";
+    entry: Entry;
+    result?: Entry;
+  } | null>(null);
+  const suppress = useRef(false);
+  function cancel() {
+    drag.current = null;
+    draw(undefined);
+  }
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") cancel();
+    }
+    window.addEventListener("keydown", escape);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("blur", cancel);
+    };
+  }, []);
+  function begin(ev: PointerEvent<HTMLDivElement>, key: string) {
+    suppress.current = false;
+    if (ev.button !== 0 || ev.pointerType === "touch") return;
+    const node = ev.target as HTMLElement,
+      button = node.closest<HTMLElement>("[data-id]"),
+      item = entries.find((e) => e.id === button?.dataset.id);
+    if (item && item.date !== key) return;
+    const offset = ev.clientY - ev.currentTarget.getBoundingClientRect().top;
+    const entry = item ?? {
+      ...create("event", key),
+      time: timeAt(Math.min(1425, Math.floor(offset / 12) * 15)),
+    };
+    drag.current = {
+      entry,
+      type: !item ? "create" : node.closest(".resize") ? "resize" : "move",
+      x: ev.clientX,
+      y: ev.clientY,
+      offset,
+    };
+  }
+  function move(ev: PointerEvent<HTMLDivElement>) {
+    const g = drag.current;
+    if (!g || !ev.buttons) return;
+    if (!g.result && Math.hypot(ev.clientX - g.x, ev.clientY - g.y) < 5) return;
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    suppress.current = true;
+    const col = document
+      .elementFromPoint(ev.clientX, ev.clientY)
+      ?.closest<HTMLElement>(".column");
+    if (!col) {
+      draw(undefined);
+      g.result = undefined;
+      return;
+    }
+    const raw = ev.clientY - col.getBoundingClientRect().top;
+    const t = Math.max(0, Math.min(1440, Math.round(raw / 12) * 15)),
+      first = at(g.entry.time);
+    const result = { ...g.entry };
+    if (g.type === "move") {
+      result.date = col.dataset.day!;
+      result.time = timeAt(
+        Math.max(
+          0,
+          Math.min(
+            1425,
+            Math.round((first + (raw - g.offset) / 0.8) / 15) * 15,
+          ),
+        ),
+      );
+    } else if (g.type === "resize") result.duration = Math.max(15, t - first);
+    else {
+      result.time = timeAt(Math.min(first, t));
+      result.duration = Math.max(15, Math.abs(t - first));
+    }
+    g.result = result;
+    draw(result);
+  }
+  function finish(ev: PointerEvent<HTMLDivElement>) {
+    const g = drag.current;
+    cancel();
+    if (!g?.result) return;
+    if (g.type === "create") edit(g.result, { x: ev.clientX, y: ev.clientY });
+    else void change(g.result);
+  }
   function chip(e: Entry) {
     return (
       <button
@@ -88,60 +179,85 @@ export function Week({
           ))}
         </div>
         {dates.map((d) => {
-          const key = day(d),
-            timed = entries.filter((e) => e.date === key && e.time);
+          const key = day(d);
           return (
             <div
               className="column"
+              data-day={key}
+              onPointerDown={(ev) => begin(ev, key)}
+              onPointerMove={move}
+              onPointerUp={finish}
+              onPointerCancel={cancel}
+              onClickCapture={(ev) => {
+                if (suppress.current && ev.detail) {
+                  ev.stopPropagation();
+                  suppress.current = false;
+                }
+              }}
               key={key}
               onClick={(ev) => {
                 if (ev.target !== ev.currentTarget) return;
                 const offset =
                   ev.clientY - ev.currentTarget.getBoundingClientRect().top;
-                edit({
-                  ...create("event", key),
-                  time: format(
-                    addMinutes(parseISO(key), Math.floor(offset / 12) * 15),
-                    "HH:mm",
-                  ),
-                });
+                edit(
+                  {
+                    ...create("event", key),
+                    time: format(
+                      addMinutes(parseISO(key), Math.floor(offset / 12) * 15),
+                      "HH:mm",
+                    ),
+                  },
+                  { x: ev.clientX, y: ev.clientY },
+                );
               }}
             >
-              {timed.map((e) => {
-                const t = start(e),
-                  date = parseISO(key + "T" + e.time),
-                  overlap = timed.filter(
-                    (x) =>
-                      start(x) < t + duration(e) && start(x) + duration(x) > t,
+              {preview?.date === key && (
+                <div
+                  className="ghost"
+                  style={{
+                    top: at(preview.time) * 0.8,
+                    height: preview.duration * 0.8,
+                  }}
+                >
+                  {preview.time} · {preview.duration} мин
+                </div>
+              )}
+              {layout(entries, key, day(addDays(d, -1))).map(
+                ({ e, from, to, lane, count }) => {
+                  const date = parseISO(e.date + "T" + e.time);
+                  return (
+                    <button
+                      key={e.id}
+                      data-id={e.id}
+                      title={e.title}
+                      className={"slot " + e.kind + (e.done ? " done" : "")}
+                      style={{
+                        top: from * 0.8,
+                        height: Math.max(10, (to - from) * 0.8 - 2),
+                        width: `calc(${100 / count}% - 3px)`,
+                        left: `${(100 * lane) / count}%`,
+                      }}
+                      onClick={(ev) =>
+                        edit(e, { x: ev.clientX, y: ev.clientY })
+                      }
+                    >
+                      {e.date === key && <span className="resize" />}
+                      {e.kind === "event" ? (
+                        <>
+                          {e.title}
+                          <br />
+                          {clock(date)}–{clock(addMinutes(date, e.duration))}
+                        </>
+                      ) : (
+                        <>
+                          {e.kind === "task" ? "○ " : ""}
+                          {e.title}, {clock(date)}
+                        </>
+                      )}
+                    </button>
                   );
-                return (
-                  <button
-                    title={e.title}
-                    key={e.id}
-                    className={"slot " + e.kind + (e.done ? " done" : "")}
-                    style={{
-                      top: t * 0.8,
-                      height: duration(e) * 0.8 - 2,
-                      width: `calc(${100 / overlap.length}% - 4px)`,
-                      left: `${(100 * overlap.indexOf(e)) / overlap.length}%`,
-                    }}
-                    onClick={(ev) => edit(e, { x: ev.clientX, y: ev.clientY })}
-                  >
-                    {e.kind === "event" ? (
-                      <>
-                        {e.title}
-                        <br />
-                        {clock(date)}–{clock(addMinutes(date, e.duration))}
-                      </>
-                    ) : (
-                      <>
-                        {e.kind === "task" ? "○ " : ""}
-                        {e.title}, {clock(date)}
-                      </>
-                    )}
-                  </button>
-                );
-              })}
+                },
+              )}
               {key === day(now) && <i style={{ top: current }} />}
             </div>
           );

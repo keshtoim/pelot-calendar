@@ -433,6 +433,7 @@ function App({ initial }: { initial: State }) {
             </>
           ) : mode !== "Месяц" ? (
             <Week
+              change={change}
               dates={dates}
               entries={shown}
               now={now}

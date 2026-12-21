@@ -970,3 +970,55 @@ body {
     display: none;
   }
 }
+.column {
+  user-select: none;
+}
+.slot {
+  cursor: grab;
+  padding: 0 5px;
+  line-height: 1.15;
+}
+.resize {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+.slot:hover .resize:after {
+  content: "";
+  display: block;
+  width: 20%;
+  border-bottom: 2px solid currentColor;
+  margin: 1px auto;
+  opacity: 0.65;
+}
+.ghost {
+  position: absolute;
+  left: 0;
+  right: 2px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--paper));
+  opacity: 0.9;
+  color: var(--ink);
+  border-radius: 6px;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  font-size: 12px;
+}
+.weekTop {
+  z-index: 2;
+}
+nav {
+  z-index: 3;
+}
+@media (pointer: coarse) {
+  .resize {
+    display: none;
+  }
+  .slot {
+    cursor: pointer;
+  }
+}

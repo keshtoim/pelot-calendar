@@ -76,6 +76,42 @@ try {
     await at(".slot.task").waitFor();
     assert.equal(await at(".allDay .task").count(), 0);
     await shot("week");
+    if (width > 900) {
+      const column = at(".column").nth(2);
+      const box = await column.boundingBox();
+      const x = box.x + 35,
+        y = box.y + 16 * 48;
+      async function drag(x, y, dx, dy) {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y + dy, { steps: 8 });
+        await at(".ghost").waitFor();
+        await page.mouse.up();
+      }
+      await drag(x, y, 0, 72);
+      assert.equal(
+        await page.getByLabel("Длительность", { exact: true }).inputValue(),
+        "90",
+      );
+      await page.getByPlaceholder("Название").fill("Интервал");
+      await page.getByText("Сохранить").click();
+      const block = page.getByTitle("Интервал", { exact: true });
+      await block.waitFor();
+      await at(".editor").waitFor({ state: "hidden" });
+      await drag(x, y + 15, box.width, 24);
+      await at(".column")
+        .nth(3)
+        .getByText(/Интервал/)
+        .waitFor();
+      assert.match(await block.innerText(), /16:30/);
+      const slot = await block.boundingBox();
+      await drag(slot.x + 32, slot.y + slot.height - 2, 0, 24);
+      await block.filter({ hasText: "18:30" }).waitFor();
+      await page.reload();
+      await block.filter({ hasText: "18:30" }).waitFor();
+      await shot("moved");
+    }
+
     await at("header select").selectOption("День");
     assert.equal(await at(".column").count(), 1);
     await at("header select").selectOption("Месяц");

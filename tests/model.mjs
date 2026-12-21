@@ -46,3 +46,25 @@ test("Копия без аккаунта; конфликт не затирает
   assert.throws(() => restore(original, "{}"));
   assert.deepEqual(restore(original, text), original);
 });
+import { layout } from "../src/intervals.ts";
+test("Цепочка пересечений и переход через полночь", () => {
+  const times = ["09:00", "09:45", "10:30", "11:30", "23:45"].map((time) => ({
+    ...create("event", "2026-12-20"),
+    time,
+  }));
+  const blocks = layout(times, "2026-12-20", "2026-12-19");
+  assert.deepEqual(
+    blocks.map((b) => [b.lane, b.count]),
+    [
+      [0, 2],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+      [0, 1],
+    ],
+  );
+  assert.equal(blocks.at(-1).to, 1440);
+  const [next] = layout(times, "2026-12-21", "2026-12-20");
+  assert.equal(next.from, 0);
+  assert.equal(next.to, 45);
+});
