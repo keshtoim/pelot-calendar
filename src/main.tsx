@@ -1,3 +1,4 @@
+import { Backup } from "./Backup";
 import { useTasks } from "./Tasks";
 import { useState, useEffect } from "react";
 import { Sync } from "./Sync";
@@ -76,6 +77,10 @@ function App({ initial }: { initial: State }) {
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const shown = entries.filter((e) => !hidden.includes(e.kind));
   const selected = shown.filter((e) => e.date === day(date));
+  async function apply(next: State) {
+    await save(next);
+    setState(next);
+  }
   async function change(e: Entry) {
     const next = { ...state, book: { ...state.book, [e.id]: e } };
     try {
@@ -142,6 +147,9 @@ function App({ initial }: { initial: State }) {
   const calendar = view === "event";
   const lists = useTasks(
     Object.values(state.book),
+    state.lists,
+    (lists) =>
+      void apply({ ...state, lists }).catch(() => alert("Ошибка записи")),
     archive,
     toggle,
     edit,
@@ -494,6 +502,7 @@ function App({ initial }: { initial: State }) {
             }}
           >
             <h2>Настройки</h2>
+            <Backup state={state} apply={apply} />
             <label>
               Начало недели
               <select

@@ -15,6 +15,8 @@ export const defaultList = "Мои задачи";
 const list = (t: Entry) => t.group || defaultList;
 export function useTasks(
   all: Entry[],
+  extra: string[],
+  setExtra: (names: string[]) => void,
   archive: boolean,
   toggle: (a: boolean) => void,
   edit: (e: Entry) => void,
@@ -23,9 +25,6 @@ export function useTasks(
   twelve: boolean,
   close: () => void,
 ) {
-  const [extra, setExtra] = useState<string[]>(() =>
-    JSON.parse(localStorage.pelotLists || "[]"),
-  );
   const [hidden, hide] = useState<string[]>([]),
     [stars, star] = useState(false);
   const tasks = all.filter((t) => t.kind === "task" && !t.deleted);
@@ -35,7 +34,6 @@ export function useTasks(
     const name = prompt("Название списка")?.trim();
     if (!name) return;
     if (!groups.includes(name)) {
-      localStorage.pelotLists = JSON.stringify([...extra, name]);
       setExtra([...extra, name]);
     }
     hide(hidden.filter((g) => g !== name));

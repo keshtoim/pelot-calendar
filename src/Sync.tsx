@@ -1,25 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { useState } from "react";
-import { z } from "zod";
+import { schema } from "./data";
 import { merge, type Entry } from "./model";
 import { save, type State } from "./store";
-const entry = z.strictObject({
-  id: z.uuid(),
-  kind: z.enum(["event", "task", "note"]),
-  title: z.string(),
-  text: z.string(),
-  date: z.string(),
-  time: z.string(),
-  done: z.boolean(),
-  pinned: z.boolean(),
-  group: z.string(),
-  color: z.number().int().min(0).max(3),
-  archived: z.boolean(),
-  deleted: z.boolean(),
-});
-const schema = z
-  .record(z.uuid(), entry)
-  .refine((book) => Object.entries(book).every(([id, e]) => id === e.id));
 function describe(e: Entry) {
   return e.deleted ? "Удалено" : JSON.stringify(e, null, 2);
 }
@@ -110,7 +93,7 @@ export function Sync({
         throw Error(
           "Данные изменились на другом устройстве. Повторите синхронизацию.",
         );
-      const next = { book, base: book, owner: account };
+      const next = { ...state, book, base: book, owner: account };
       await save(next);
       localStorage.setItem("pelot-url", url);
       localStorage.setItem("pelot-key", key);

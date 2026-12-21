@@ -20,3 +20,29 @@ test("Удаление и правка", () => {
   assert.ok(merge(a, d, b).conflict);
   assert.deepEqual(merge(a, a, d).left, d);
 });
+import { migrate, backup, restore } from "../src/data.ts";
+test("Миграция старых записей и базы сравнения", () => {
+  const { duration, ...old } = create("event");
+  const book = { [old.id]: old };
+  const next = migrate({ book, base: book }, '["Дом"]');
+  assert.equal(next.book[old.id].duration, 60);
+  assert.deepEqual(next.book, next.base);
+  assert.deepEqual(migrate(next, null), next);
+  assert.deepEqual(next.lists, ["Дом"]);
+  assert.throws(() => migrate({ ...next, version: 3 }, null));
+});
+test("Копия без аккаунта; конфликт не затирает запись", () => {
+  const original = migrate(
+    { book: { [a.id]: a }, base: {}, owner: "private" },
+    null,
+  );
+  const text = backup(original);
+  assert.ok(!text.includes("private"));
+  assert.deepEqual(restore(migrate(null, null), text).book, original.book);
+  const changed = { ...original, book: { [b.id]: b } };
+  const result = restore(changed, text);
+  assert.equal(Object.keys(result.book).length, 2);
+  assert.deepEqual(result.book[b.id], b);
+  assert.throws(() => restore(original, "{}"));
+  assert.deepEqual(restore(original, text), original);
+});

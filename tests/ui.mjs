@@ -44,6 +44,24 @@ try {
     await click("Сохранить");
     await click("Архив");
     await page.locator(".notes strong").waitFor();
+    if (width === 1280) {
+      const fresh = await browser.newPage();
+      await fresh.goto(page.url());
+      await fresh.getByTitle("Настройки").click();
+      await fresh.getByText("Резервная копия").click();
+      await page.getByTitle("Настройки").click();
+      await click("Резервная копия");
+      const download = page.waitForEvent("download");
+      await click("Скачать JSON");
+      const file = await download;
+      await fresh.locator("input[type=file]").setInputFiles(await file.path());
+      await fresh.getByText("Восстановить записи").click({ timeout: 4000 });
+      await fresh.getByText("Данные восстановлены").waitFor({ timeout: 4000 });
+      await fresh.reload();
+      await fresh.locator(".chip").first().waitFor({ timeout: 4000 });
+      assert.equal(await fresh.locator(".chip").first().innerText(), "Встреча");
+      await fresh.close();
+    }
     console.log(width, "OK");
   }
 } finally {

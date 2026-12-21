@@ -5,6 +5,7 @@ export type Entry = {
   text: string;
   date: string;
   time: string;
+  duration: number;
   done: boolean;
   pinned: boolean;
   group: string;
@@ -20,6 +21,7 @@ export const create = (kind: Entry["kind"], date = ""): Entry => ({
   text: "",
   date,
   time: "",
+  duration: kind === "event" ? 60 : 30,
   done: false,
   pinned: false,
   group: "",
