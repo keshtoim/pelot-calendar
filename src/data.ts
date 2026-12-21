@@ -69,3 +69,12 @@ export function restore(current: State, text: string) {
     lists: [...new Set([...current.lists, ...saved.lists])],
   };
 }
+// Снимки со стандартными интервалами должны оставаться читаемыми в первой версии.
+export function cloudBook(book: State["book"]) {
+  return Object.fromEntries(
+    Object.entries(schema.parse(book)).map(([id, e]) => {
+      const { duration, ...legacy } = e;
+      return [id, duration === (e.kind === "event" ? 60 : 30) ? legacy : e];
+    }),
+  );
+}

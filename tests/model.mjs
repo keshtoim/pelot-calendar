@@ -68,3 +68,13 @@ test("Цепочка пересечений и переход через пол�
   assert.equal(next.from, 0);
   assert.equal(next.to, 45);
 });
+import { schema, cloudBook } from "../src/data.ts";
+test("Облачный снимок: старый формат для обычных интервалов и сохранение нестандартной длительности", () => {
+  const e = create("event", "2026-12-21");
+  const custom = { ...create("task", e.date), duration: 75 };
+  const book = { [e.id]: e, [custom.id]: custom };
+  const payload = cloudBook(book);
+  assert.ok(!("duration" in payload[e.id]));
+  assert.deepEqual(schema.parse(payload), book);
+  assert.throws(() => schema.parse({ [e.id]: { ...e, duration: -1 } }));
+});

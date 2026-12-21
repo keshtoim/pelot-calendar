@@ -1,7 +1,7 @@
 import { requestDecision } from "./dialog";
 import { createClient } from "@supabase/supabase-js";
 import { useState } from "react";
-import { schema } from "./data";
+import { schema, cloudBook } from "./data";
 import { merge, type Entry } from "./model";
 import { save, type State } from "./store";
 function describe(e: Entry) {
@@ -85,7 +85,11 @@ export function Sync({
         if (!picked) throw Error("Отменено");
         book[id] = picked;
       }
-      const payload = { owner, book, revision: crypto.randomUUID() };
+      const payload = {
+        owner,
+        book: cloudBook(book),
+        revision: crypto.randomUUID(),
+      };
       const write = row
         ? table.update(payload).eq("owner", owner).eq("revision", row.revision)
         : table.insert(payload);
