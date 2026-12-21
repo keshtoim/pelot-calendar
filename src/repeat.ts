@@ -6,7 +6,7 @@ export const rule = z
     step: z.number().int().min(1).max(999),
     days: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
     position: z
-      .union([z.literal(-1), z.number().int().min(1).max(5)])
+      .union([z.literal(-2), z.literal(-1), z.number().int().min(1).max(5)])
       .optional(),
     until: z.iso.date().optional(),
     count: z.number().int().min(1).max(10000).optional(),
@@ -59,7 +59,10 @@ export function* datesFor(entry: Entry, from: string, to: string) {
     d.setUTCFullYear(Math.floor(i / 12), i % 12, 1);
     let n = base.getUTCDate();
     if (r.freq === "monthly" && r.position) {
-      if (r.position === -1) {
+      if (r.position === -2) {
+        d.setUTCMonth(d.getUTCMonth() + 1, 0);
+        n = d.getUTCDate() - Math.max(0, (d.getUTCDay() || 7) - 5);
+      } else if (r.position === -1) {
         d.setUTCMonth(d.getUTCMonth() + 1, 0);
         n = d.getUTCDate() - ((d.getUTCDay() - wd + 7) % 7);
       } else n = 1 + ((wd - d.getUTCDay() + 7) % 7) + 7 * (r.position - 1);

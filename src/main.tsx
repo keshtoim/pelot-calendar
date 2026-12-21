@@ -1,3 +1,5 @@
+import { ScopeDialog } from "./RepeatFields";
+import { expand, instance, revise, type Scope } from "./series";
 import { Description } from "./EventFields";
 import { occurs } from "./intervals";
 import { dayMarks, eventStyle } from "./calendarStyles";
@@ -116,9 +118,13 @@ function App({ initial }: { initial: State }) {
           : addDays(date, n * dates.length),
     );
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
-  const entries = Object.values(state.book)
-    .filter((e) => !e.deleted && !e.archived)
-    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const [pending, askScope] = useState<Entry>();
+  const yearly = mode === "Год" || !!query;
+  const entries = expand(
+    state.book,
+    yearly ? `${date.getFullYear()}-01-01` : day(first),
+    yearly ? `${date.getFullYear()}-12-31` : day(addDays(first, 48)),
+  ).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const shown = entries.filter(
     (e) =>
       !hidden.includes(
@@ -129,7 +135,7 @@ function App({ initial }: { initial: State }) {
   function startEntry(e: Entry) {
     if (
       e.kind === "event" &&
-      !state.book[e.id] &&
+      !instance(state.book, e.id) &&
       hidden.includes("personal")
     ) {
       const other = Object.values(state.calendars).find(
@@ -150,7 +156,28 @@ function App({ initial }: { initial: State }) {
     await save(next);
     setState(next);
   }
+  async function saveSeries(scope: Scope) {
+    if (!pending) return;
+    try {
+      const book = revise(state.book, pending, scope);
+      await apply({ ...state, book });
+      askScope(undefined);
+      edit(undefined);
+      notify({
+        message: pending.deleted
+          ? "Мероприятия удалены"
+          : "Изменения сохранены",
+      });
+    } catch {
+      askScope(undefined);
+      notify({ message: "Не удалось сохранить серию" });
+    }
+  }
   async function change(e: Entry, undo = false) {
+    if (e.id.includes("@")) {
+      askScope(e);
+      return;
+    }
     const next = { ...state, book: { ...state.book, [e.id]: e } };
     try {
       setState(next);
@@ -718,6 +745,14 @@ function App({ initial }: { initial: State }) {
           </form>
         </div>
       )}
+      {pending && (
+        <ScopeDialog
+          entry={pending}
+          root={state.book[pending.id.split("@")[0]]}
+          close={() => askScope(undefined)}
+          save={saveSeries}
+        />
+      )}
       {notice && (
         <div role="status" className="snack">
           {notice.message}
@@ -743,7 +778,7 @@ function App({ initial }: { initial: State }) {
           calendars={state.calendars}
           key={draft.id}
           draft={draft}
-          original={state.book[draft.id]}
+          original={instance(state.book, draft.id)}
           groups={lists.groups}
           edit={edit}
           change={change}

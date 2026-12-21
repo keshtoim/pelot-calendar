@@ -1,3 +1,5 @@
+import { datesFor } from "./repeat";
+import { RepeatFields, summary } from "./RepeatFields";
 import { EventDates, EventOptions, Description, type End } from "./EventFields";
 import { finishAt } from "./intervals";
 import { z } from "zod";
@@ -39,6 +41,14 @@ export function Editor({
     event &&
     !!draft.link &&
     !z.url({ protocol: /^https?$/ }).safeParse(draft.link).success;
+  const emptySeries =
+    event &&
+    draft.repeat &&
+    draft.date &&
+    draft.repeat.step > 0 &&
+    draft.repeat.until &&
+    draft.repeat.until >= draft.date &&
+    datesFor(draft, draft.date, draft.repeat.until).next().done;
   const final = finishAt(draft);
   const dirty = original
     ? JSON.stringify(original) !== JSON.stringify(draft)
@@ -84,7 +94,14 @@ export function Editor({
             </button>
             <button
               title="Создать копию"
-              onClick={() => edit({ ...draft, id: crypto.randomUUID() })}
+              onClick={() =>
+                edit({
+                  ...draft,
+                  id: crypto.randomUUID(),
+                  repeat: undefined,
+                  exceptions: undefined,
+                })
+              }
             >
               <Copy />
             </button>
@@ -99,6 +116,7 @@ export function Editor({
             </button>
           </footer>
           <h2>{draft.title}</h2>
+          {draft.repeat && <small>{summary(draft.repeat)}</small>}
           <div className="calendarName" style={eventStyle(draft, calendars)}>
             {calendarOf(draft, calendars).title}
           </div>
@@ -142,7 +160,7 @@ export function Editor({
         }}
         onSubmit={(ev) => {
           ev.preventDefault();
-          if (event && (invalid || linkError)) return;
+          if (event && (invalid || linkError || emptySeries)) return;
           if (draft.title.trim() || draft.kind === "event")
             void change({
               ...draft,
@@ -168,6 +186,7 @@ export function Editor({
                   link: undefined,
                   busy: undefined,
                   format: undefined,
+                  repeat: undefined,
                 });
               }}
             >
@@ -210,6 +229,12 @@ export function Editor({
               onChange={(e) => edit({ ...draft, time: e.target.value })}
             />
           </div>
+        )}
+        {event && <RepeatFields entry={draft} edit={edit} />}
+        {emptySeries && (
+          <small role="alert">
+            В выбранном диапазоне нет встреч. Измените дни или конец серии.
+          </small>
         )}
         {draft.kind === "task" && draft.time && (
           <label>
@@ -320,7 +345,11 @@ export function Editor({
           )}
           <button
             className="primary"
-            disabled={event ? !!invalid || linkError : !draft.title.trim()}
+            disabled={
+              event
+                ? !!invalid || linkError || !!emptySeries
+                : !draft.title.trim()
+            }
           >
             Сохранить
           </button>
