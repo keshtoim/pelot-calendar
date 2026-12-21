@@ -79,6 +79,13 @@ try {
     await at(".slot.task").waitFor();
     assert.equal(await at(".allDay .task").count(), 0);
     await shot("week");
+    await at("header .primary").click();
+    await page.getByText("Сохранить").click();
+    const unnamed = page.getByTitle("(Без названия)", { exact: true });
+    await unnamed.click();
+    await click("Удалить");
+    await unnamed.waitFor({ state: "detached" });
+    await at(".editor").waitFor({ state: "hidden" });
     if (width > 900) {
       const column = at(".column").nth(2);
       const box = await column.boundingBox();

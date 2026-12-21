@@ -1145,3 +1145,12 @@ nav {
     padding: 8px 3px;
   }
 }
+.snack {
+  pointer-events: none;
+}
+.snack button {
+  pointer-events: auto;
+}
+body:has(.veil) .snack:has(button) {
+  visibility: hidden;
+}

@@ -136,7 +136,7 @@ export function Editor({
           </button>
         </div>
         <input
-          required
+          required={draft.kind !== "event"}
           autoFocus
           className="headingInput"
           placeholder="Название"
