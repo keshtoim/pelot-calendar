@@ -24,7 +24,10 @@ try {
       await page.reload();
     }
     await click("Настройки");
-    await at("form select").first().selectOption("sun");
+    await page.getByLabel("Начало недели").selectOption("sun");
+    await page.getByLabel("Тема").selectOption("dark");
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+    await page.getByLabel("Тема").selectOption("system");
     await page.getByText("Готово").click();
     await at("header .primary").click();
     await at("form input[placeholder=Название]").fill("Планирование");
@@ -121,6 +124,37 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    for (const [label, n] of [
+      ["3 дня", 3],
+      ["4 дня", 4],
+    ]) {
+      await at("header select").selectOption(label);
+      assert.equal(await at(".column").count(), n);
+    }
+    await at("header select").selectOption("Год");
+    assert.equal(await at(".year h3").count(), 12);
+    await shot("year");
+    await at("header select").selectOption("Расписание");
+    assert.equal(await at(".agendaDay").count(), 7);
+    await at(".agenda").getByText("Планирование").waitFor();
+    await at("header select").blur();
+    await page.keyboard.press("w");
+    await at(".week").waitFor();
+    if (width === 1428) {
+      for (const size of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width: size, height: 800 });
+        await page.waitForFunction(
+          () => !!document.querySelector("aside") === innerWidth >= 1200,
+        );
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          String(size),
+        );
+        if (size === 768) await shot("tablet");
+      }
+    }
     console.log(width, "OK");
   }
 } finally {

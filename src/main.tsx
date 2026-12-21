@@ -1,3 +1,4 @@
+import { Overview } from "./Overview";
 import { Component, type ReactNode } from "react";
 import { Backup } from "./Backup";
 import { useTasks } from "./Tasks";
@@ -61,11 +62,28 @@ function App({ initial }: { initial: State }) {
   const [sunday, setSunday] = useState(localStorage.weekStart === "sun"),
     [twelve, setTwelve] = useState(localStorage.clock === "12");
   const [mode, modeSet] = useState("Неделя"),
-    [menu, setMenu] = useState(!matchMedia("(max-width:900px)").matches),
+    [menu, setMenu] = useState(!matchMedia("(max-width:1199px)").matches),
     [settings, config] = useState(false),
     [finding, find] = useState(false),
     [rail, panel] = useState(""),
     [hidden, hide] = useState<string[]>([]);
+  const [theme, setTheme] = useState(localStorage.pelotTheme || "system");
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.pelotTheme = theme;
+  }, [theme]);
+  useEffect(() => {
+    const media = matchMedia("(min-width:1200px)");
+    const resize = () => setMenu(media.matches);
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  const [scrollKey, jump] = useState(0);
+  const today = () => {
+    select(new Date());
+    jump((v) => v + 1);
+  };
+  const overview = mode === "Год" || mode === "Расписание";
   const begin = (d: Date) => startOfWeek(d, { weekStartsOn: sunday ? 0 : 1 });
   const first = begin(startOfMonth(date));
   const dates =
@@ -76,7 +94,11 @@ function App({ initial }: { initial: State }) {
         : Array.from({ length: 7 }, (_, i) => addDays(begin(date), i));
   const move = (n: number) =>
     select(
-      mode === "Месяц" ? addMonths(date, n) : addDays(date, n * dates.length),
+      mode === "Год"
+        ? addMonths(date, 12 * n)
+        : mode === "Месяц"
+          ? addMonths(date, n)
+          : addDays(date, n * dates.length),
     );
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
   const entries = Object.values(state.book)
@@ -188,9 +210,57 @@ function App({ initial }: { initial: State }) {
     now,
     twelve,
     () => {
-      if (matchMedia("(max-width:900px)").matches) setMenu(false);
+      if (matchMedia("(max-width:1199px)").matches) setMenu(false);
     },
   );
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        draft ||
+        settings ||
+        sync ||
+        finding ||
+        document.querySelector("dialog[open]") ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("textarea,input,select,[contenteditable=true]"))
+      )
+        return;
+      if (e.ctrlKey && e.code === "KeyZ" && notice?.undo) {
+        e.preventDefault();
+        void change(notice.undo, true);
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code === "KeyC") edit(create(view, calendar ? day(date) : ""));
+      else if (e.code === "Slash") {
+        e.preventDefault();
+        find(true);
+      } else if (calendar) {
+        switch (e.code) {
+          case "KeyT":
+            today();
+            break;
+          case "KeyD":
+            modeSet("День");
+            break;
+          case "KeyW":
+            modeSet("Неделя");
+            break;
+          case "KeyM":
+            modeSet("Месяц");
+            break;
+          case "ArrowLeft":
+            move(-1);
+            break;
+          case "ArrowRight":
+            move(1);
+            break;
+        }
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
   function go(kind: Entry["kind"]) {
     show(kind);
     search("");
@@ -198,7 +268,7 @@ function App({ initial }: { initial: State }) {
     toggle(false);
     filter("");
     panel("");
-    if (matchMedia("(max-width:900px)").matches) setMenu(false);
+    if (matchMedia("(max-width:1199px)").matches) setMenu(false);
   }
   return (
     <>
@@ -239,10 +309,7 @@ function App({ initial }: { initial: State }) {
           <>
             {calendar && (
               <>
-                <button
-                  className="outline todayBtn"
-                  onClick={() => select(new Date())}
-                >
+                <button className="outline todayBtn" onClick={today}>
                   Сегодня
                 </button>
                 <button title="Назад" onClick={() => move(-1)}>
@@ -251,7 +318,7 @@ function App({ initial }: { initial: State }) {
                 <button title="Вперёд" onClick={() => move(1)}>
                   <ChevronRight />
                 </button>
-                <h1>{label(date, "LLLL yyyy")}</h1>
+                <h1>{label(date, mode === "Год" ? "yyyy" : "LLLL yyyy")}</h1>
               </>
             )}
             <button className="search" title="Поиск" onClick={() => find(true)}>
@@ -267,7 +334,15 @@ function App({ initial }: { initial: State }) {
                 value={mode}
                 onChange={(e) => modeSet(e.target.value)}
               >
-                {["День", "3 дня", "4 дня", "Неделя", "Месяц"].map((x) => (
+                {[
+                  "День",
+                  "3 дня",
+                  "4 дня",
+                  "Неделя",
+                  "Месяц",
+                  "Год",
+                  "Расписание",
+                ].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>
@@ -324,6 +399,7 @@ function App({ initial }: { initial: State }) {
                     {days.map((d) => (
                       <button
                         key={day(d)}
+                        data-mark={shown.some((e) => e.date === day(d))}
                         className={
                           day(d) === day(now)
                             ? "today"
@@ -378,7 +454,7 @@ function App({ initial }: { initial: State }) {
         )}
         <article
           className={
-            calendar && !query && mode !== "Месяц"
+            calendar && !query && !overview && mode !== "Месяц"
               ? "timeline"
               : view === "task" && !query
                 ? "board"
@@ -431,8 +507,23 @@ function App({ initial }: { initial: State }) {
                 </p>
               )}
             </>
+          ) : overview ? (
+            <Overview
+              year={mode === "Год"}
+              now={now}
+              date={date}
+              sunday={sunday}
+              entries={shown}
+              open={(d) => {
+                select(d);
+                modeSet("День");
+              }}
+              edit={edit}
+              twelve={twelve}
+            />
           ) : mode !== "Месяц" ? (
             <Week
+              key={scrollKey}
               change={change}
               dates={dates}
               entries={shown}
@@ -537,6 +628,14 @@ function App({ initial }: { initial: State }) {
             }}
           >
             <h2>Настройки</h2>
+            <label>
+              Тема
+              <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+                <option value="system">Системная</option>
+                <option value="light">Светлая</option>
+                <option value="dark">Тёмная</option>
+              </select>
+            </label>
             <Backup state={state} apply={apply} />
             <label>
               Начало недели

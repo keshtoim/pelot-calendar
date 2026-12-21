@@ -17,7 +17,7 @@ body {
     sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  body {
+  html:not([data-theme="light"]) body {
     color-scheme: dark;
     --bg: #17181a;
     --paper: #232427;
@@ -27,6 +27,16 @@ body {
     --soft: #36383e;
     --accent: #c2d48c;
   }
+}
+html[data-theme="dark"] body {
+  color-scheme: dark;
+  --bg: #17181a;
+  --paper: #232427;
+  --ink: #eef0f3;
+  --dim: #b8bac0;
+  --line: #3c3e43;
+  --soft: #36383e;
+  --accent: #c2d48c;
 }
 button,
 input,
@@ -246,8 +256,8 @@ body {
     14px "Segoe UI",
     system-ui,
     sans-serif;
-  --side: 244px;
-  --axis: 64px;
+  --side: 256px;
+  --axis: 56px;
 }
 svg {
   width: 20px;
@@ -255,7 +265,7 @@ svg {
   flex: none;
 }
 header {
-  height: 56px;
+  height: 64px;
   gap: 4px;
   padding: 0 14px 0 4px;
 }
@@ -335,7 +345,7 @@ nav span {
 header .primary {
   position: absolute;
   left: 12px;
-  top: 67px;
+  top: 75px;
   border-radius: 16px;
   background: var(--paper);
   color: var(--ink);
@@ -356,7 +366,7 @@ header:not(:has(+ main aside)) .primary span {
   display: none;
 }
 main {
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 64px);
   padding-bottom: 12px;
 }
 aside {
@@ -421,12 +431,12 @@ article {
   border-radius: 26px;
 }
 section {
-  width: 294px;
+  width: 320px;
   padding: 12px;
   overflow: auto;
 }
 .rail {
-  width: 60px;
+  width: 56px;
   display: grid;
   justify-items: center;
   align-content: start;
@@ -562,7 +572,7 @@ form label select {
   width: 55%;
   margin-left: auto;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .brand span,
   .brand img,
   .rail,
@@ -822,7 +832,7 @@ form label select {
   white-space: pre-wrap;
   margin: 0 0 6px;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .board {
     padding: 4px;
   }
@@ -833,7 +843,7 @@ form label select {
 .mobileHeading {
   display: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .mobileHeading {
     display: block;
     font-size: 19px;
@@ -1020,5 +1030,118 @@ nav {
   }
   .slot {
     cursor: pointer;
+  }
+}
+.year {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr));
+  gap: 20px;
+}
+.year .mini {
+  margin-bottom: 0;
+}
+.mini button[data-mark="true"] {
+  position: relative;
+}
+.mini button[data-mark="true"]:after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.agendaDay {
+  display: grid;
+  grid-template-columns: minmax(92px, 15%) 1fr;
+  align-items: start;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.agendaDay button {
+  justify-content: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.agendaDay small {
+  min-width: 76px;
+}
+.agendaDay p {
+  font-size: 13px;
+}
+.agendaDay > div {
+  min-width: 0;
+}
+.agendaDay > div button {
+  width: 100%;
+}
+.agendaDay > div button:before {
+  content: "";
+  background: var(--accent);
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  aside {
+    position: fixed;
+    top: 64px;
+    bottom: 0;
+    left: 0;
+    background: var(--bg);
+    z-index: 3;
+  }
+  .shade {
+    position: fixed;
+    inset: 64px 0 0;
+    background: #0004;
+    z-index: 3;
+  }
+  .brand {
+    width: auto;
+  }
+  .brand span {
+    display: none;
+  }
+  header .primary {
+    z-index: 4;
+  }
+  section {
+    position: fixed;
+    right: 56px;
+    top: 64px;
+    bottom: 0;
+    background: var(--paper);
+    z-index: 3;
+    box-shadow: 0 8px 30px #0002;
+  }
+  header {
+    gap: 1px;
+  }
+  header select {
+    margin: 0 4px;
+  }
+  header h1 {
+    font-size: 18px;
+  }
+  header button {
+    padding: 8px;
+  }
+}
+@media (max-width: 767px) {
+  header .primary,
+  header:not(:has(+ main aside)) .primary {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+  }
+  .shade,
+  aside {
+    z-index: 3;
+  }
+  .agendaDay button {
+    padding: 8px 3px;
   }
 }
