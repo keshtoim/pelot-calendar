@@ -1154,3 +1154,94 @@ nav {
 body:has(.veil) .snack:has(button) {
   visibility: hidden;
 }
+.calendarMenu {
+  position: relative;
+}
+.calendarMenu summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin: 0 38px 4px 0;
+}
+.calendarMenu details:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+.calendarMenu .addCalendar {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.layer {
+  display: flex;
+  align-items: center;
+}
+.layer:hover,
+.layer:focus-within {
+  background: var(--soft);
+  border-radius: 10px;
+}
+.layer label {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  padding-left: 4px;
+}
+.layer input {
+  flex: none;
+}
+.layer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer button {
+  padding: 8px;
+  color: var(--dim);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.swatches button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: white;
+  padding: 0;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.calendarMenu dialog {
+  max-width: min(420px, 96vw);
+}
+.calendarMenu dialog footer {
+  gap: 2px;
+}
+.calendarMenu dialog form {
+  margin: 0;
+  max-width: 100%;
+}
+@media (max-width: 370px) {
+  .calendarMenu dialog form {
+    padding: 14px;
+  }
+  .calendarMenu dialog footer button {
+    padding: 9px;
+  }
+}
+@media (max-width: 420px) {
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    justify-items: center;
+    gap: 12px;
+  }
+  .swatches button {
+    width: 40px;
+    height: 40px;
+  }
+}

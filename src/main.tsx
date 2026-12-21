@@ -1,3 +1,5 @@
+import { CalendarMenu } from "./CalendarMenu";
+import { calendarOf, updateCalendar } from "./calendars";
 import { Overview } from "./Overview";
 import { Component, type ReactNode } from "react";
 import { Backup } from "./Backup";
@@ -66,7 +68,17 @@ function App({ initial }: { initial: State }) {
     [settings, config] = useState(false),
     [finding, find] = useState(false),
     [rail, panel] = useState(""),
-    [hidden, hide] = useState<string[]>([]);
+    [hidden, hide] = useState<string[]>(() => {
+      try {
+        const ids = JSON.parse(localStorage.pelotHidden ?? "[]");
+        return Array.isArray(ids) ? ids : [];
+      } catch {
+        return [];
+      }
+    });
+  useEffect(() => {
+    localStorage.pelotHidden = JSON.stringify(hidden);
+  }, [hidden]);
   const [theme, setTheme] = useState(localStorage.pelotTheme || "system");
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -104,7 +116,12 @@ function App({ initial }: { initial: State }) {
   const entries = Object.values(state.book)
     .filter((e) => !e.deleted && !e.archived)
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const shown = entries.filter((e) => !hidden.includes(e.kind));
+  const shown = entries.filter(
+    (e) =>
+      !hidden.includes(
+        e.kind === "event" ? calendarOf(e, state.calendars).id : e.kind,
+      ),
+  );
   const selected = shown.filter((e) => e.date === day(date));
   const [notice, notify] = useState<{ message: string; undo?: Entry }>();
   useEffect(() => {
@@ -418,25 +435,18 @@ function App({ initial }: { initial: State }) {
                       </button>
                     ))}
                   </div>
-                  <details open>
-                    <summary>Мои календари</summary>
-                    {tabs.map(([kind, name]) => (
-                      <label key={kind}>
-                        <input
-                          type="checkbox"
-                          checked={!hidden.includes(kind)}
-                          onChange={() =>
-                            hide(
-                              hidden.includes(kind)
-                                ? hidden.filter((k) => k !== kind)
-                                : [...hidden, kind],
-                            )
-                          }
-                        />
-                        {kind === "event" ? "События" : name}
-                      </label>
-                    ))}
-                  </details>
+                  <CalendarMenu
+                    items={state.calendars}
+                    hidden={hidden}
+                    hide={hide}
+                    apply={async (c) => {
+                      await apply({
+                        ...state,
+                        ...updateCalendar(state.book, state.calendars, c),
+                      });
+                      notify(undefined);
+                    }}
+                  />
                   <h3>{label(date, "d MMMM, EEE")}</h3>
                   {selected.map(card)}
                 </>
